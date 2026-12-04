@@ -23,6 +23,8 @@ Run `47324125259` reached the Windows 2025 runner but failed during the native N
 
 Run `47324609761` confirmed that restore then passed, but native compilation failed on the Windows 2025/Visual Studio 18 image because the preserved UWP projects require the Visual Studio 2022 `v143` UWP toolchain. The workflow now uses `windows-2022`, which supplies that toolchain. No compiler, MSI, or runtime result was produced by either failed run.
 
+Run `47325102495` used the VS2022 image and reached the native sources. It exposed one source-level error: `MF_E_INVALID_STATE_TRANSITION` was used by the existing cleanup hardening without including `mferror.h`. The missing include has been added; the async-method message and .NET 10/Visual Studio compatibility message were warnings, while the undeclared identifier caused the failure.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.

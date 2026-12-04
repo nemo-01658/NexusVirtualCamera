@@ -4,6 +4,7 @@
 #include "VirtualCameraProxy.h"
 #include "VirtualCameraProxy.g.cpp"
 #include "mfidl.h"
+#include "mferror.h"
 
 namespace winrt::VirtualCameraManager_WinRT::implementation
 {
