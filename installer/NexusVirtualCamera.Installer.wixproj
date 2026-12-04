@@ -1,0 +1,8 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <OutputName>NexusVirtualCamera-Setup</OutputName>
+    <DefineConstants>AppOutputDir=$(MSBuildThisFileDirectory)..\src\NexusVirtualCamera.App\bin\x64\Release\net10.0-windows;NativeOutputDir=$(MSBuildThisFileDirectory)..\src\MicrosoftVirtualCamera\x64\Release</DefineConstants>
+  </PropertyGroup>
+</Project>

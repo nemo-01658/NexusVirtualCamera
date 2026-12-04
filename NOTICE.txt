@@ -1,0 +1,4 @@
+Nexus Virtual Camera includes source derived from Microsoft's Windows-Camera Virtual Camera sample.
+The upstream sample is available at:
+https://github.com/microsoft/Windows-Camera/tree/master/Samples/VirtualCamera
+See the upstream repository license and source headers for the applicable MIT license and notices.

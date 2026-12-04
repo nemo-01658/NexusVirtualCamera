@@ -1,0 +1,98 @@
+name: Nexus Virtual Camera Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-release:
+    runs-on: windows-2025
+    env:
+      SOLUTION: src/MicrosoftVirtualCamera/VirtualCameraSample.sln
+      CONFIGURATION: Release
+      PLATFORM: x64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Set up NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore native NuGet packages
+        shell: pwsh
+        run: nuget restore $env:SOLUTION -PackagesDirectory src/MicrosoftVirtualCamera/packages
+
+      - name: Build native foundation Release x64
+        shell: pwsh
+        run: msbuild $env:SOLUTION /m /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /v:minimal /bl:native-build.binlog
+
+      - name: Restore WPF project
+        shell: pwsh
+        run: dotnet restore src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj -p:Platform=$env:PLATFORM
+
+      - name: Build WPF application Release x64
+        shell: pwsh
+        run: dotnet build src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj --configuration $env:CONFIGURATION --framework net10.0-windows --no-restore -p:Platform=$env:PLATFORM -p:RuntimeIdentifier=win-x64
+
+      - name: Verify application and native payload
+        shell: pwsh
+        run: |
+          $app = "src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows"
+          $required = @(
+            "$app/NexusVirtualCamera.exe",
+            "$app/VirtualCameraManager_WinRT.dll",
+            "$app/VirtualCameraMediaSource.dll"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) { throw "Missing required build output: $path" }
+          }
+
+      - name: Build WiX MSI
+        shell: pwsh
+        run: dotnet build installer/NexusVirtualCamera.Installer.wixproj --configuration $env:CONFIGURATION -p:Platform=$env:PLATFORM -bl:installer-build.binlog
+
+      - name: Locate and validate MSI
+        id: locate-msi
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem -Path installer -Filter NexusVirtualCamera-Setup.msi -Recurse | Select-Object -First 1
+          if ($null -eq $msi) { throw 'NexusVirtualCamera-Setup.msi was not generated.' }
+          $size = $msi.Length
+          if ($size -lt 10000) { throw "MSI is unexpectedly small: $size bytes" }
+          $output = "Release/NexusVirtualCamera"
+          New-Item -ItemType Directory -Force -Path $output | Out-Null
+          Copy-Item $msi.FullName "$output/NexusVirtualCamera-Setup.msi"
+          Copy-Item README.md "$output/README.md"
+          Copy-Item docs/build-report.md "$output/build-report.md"
+          Copy-Item docs/test-report.md "$output/test-report.md"
+          Copy-Item docs/windows-compatibility.md "$output/windows-compatibility.md"
+          "msi=$($msi.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexusVirtualCamera-Windows-Release
+          path: Release/NexusVirtualCamera
+          if-no-files-found: error
+
+      - name: Upload build logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexusVirtualCamera-Build-Logs
+          path: |
+            native-build.binlog
+            installer-build.binlog
+          if-no-files-found: warn

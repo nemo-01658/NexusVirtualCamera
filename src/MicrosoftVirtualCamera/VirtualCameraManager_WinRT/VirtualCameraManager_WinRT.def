@@ -1,0 +1,8 @@
+﻿EXPORTS
+DllCanUnloadNow = WINRT_CanUnloadNow                    PRIVATE
+DllGetActivationFactory = WINRT_GetActivationFactory    PRIVATE
+NexusVCam_Create
+NexusVCam_Start
+NexusVCam_Stop
+NexusVCam_Remove
+NexusVCam_Destroy

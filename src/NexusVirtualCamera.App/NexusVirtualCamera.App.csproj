@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetPlatformMinVersion>10.0.26100.0</TargetPlatformMinVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>NexusVirtualCamera</AssemblyName>
+    <RootNamespace>NexusVirtualCamera.App</RootNamespace>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <EnableDefaultApplicationDefinition>true</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>true</EnableDefaultPageItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.NET.Ref" Version="10.0.26100.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MicrosoftVirtualCamera\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.vcxproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyNexusNativeDependencies" AfterTargets="Build" Condition="'$(Platform)' == 'x64'">
+    <PropertyGroup>
+      <NativeOutputDir>$(SolutionDir)$(Platform)\$(Configuration)</NativeOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <NexusNativeDependency Include="$(NativeOutputDir)\VirtualCameraManager_WinRT.dll" Condition="Exists('$(NativeOutputDir)\VirtualCameraManager_WinRT.dll')" />
+      <NexusNativeDependency Include="$(NativeOutputDir)\VirtualCameraMediaSource.dll" Condition="Exists('$(NativeOutputDir)\VirtualCameraMediaSource.dll')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(NexusNativeDependency)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

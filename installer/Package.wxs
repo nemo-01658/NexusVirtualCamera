@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="Nexus Virtual Camera"
+      Manufacturer="Nexus"
+      Version="1.0.0.0"
+      UpgradeCode="2B6B3B0A-5C0A-4A38-9AA0-1CE67B8B4FA6"
+      Scope="perMachine"
+      Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Nexus Virtual Camera is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Nexus Virtual Camera">
+        <Component Id="ApplicationFiles" Bitness="always64" Guid="*">
+          <File Id="NexusVirtualCameraExe" Source="$(var.AppOutputDir)\NexusVirtualCamera.exe" KeyPath="yes" />
+          <File Id="NexusVirtualCameraDll" Source="$(var.AppOutputDir)\NexusVirtualCamera.dll" />
+          <File Id="NexusVirtualCameraDepsJson" Source="$(var.AppOutputDir)\NexusVirtualCamera.deps.json" />
+          <File Id="NexusVirtualCameraRuntimeConfig" Source="$(var.AppOutputDir)\NexusVirtualCamera.runtimeconfig.json" />
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+          <RegistryValue Root="HKLM" Key="Software\Nexus\Nexus Virtual Camera" Name="InstalledVersion" Type="string" Value="[ProductVersion]" />
+        </Component>
+
+        <Component Id="NativeBridge" Bitness="always64" Guid="*">
+          <File Id="VirtualCameraManagerWinRT" Source="$(var.NativeOutputDir)\VirtualCameraManager_WinRT.dll" KeyPath="yes" />
+        </Component>
+
+        <Component Id="MediaSourceRegistration" Bitness="always64" Guid="*">
+          <File Id="VirtualCameraMediaSource" Source="$(var.NativeOutputDir)\VirtualCameraMediaSource.dll" KeyPath="yes" />
+          <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\{7B89B92E-FE71-42D0-8A41-E137D06EA184}">
+            <RegistryValue Value="Nexus Virtual Camera Media Source" Type="string" />
+            <RegistryKey Key="InProcServer32">
+              <RegistryValue Value="[INSTALLFOLDER]VirtualCameraMediaSource.dll" Type="string" />
+              <RegistryValue Name="ThreadingModel" Value="Both" Type="string" />
+            </RegistryKey>
+          </RegistryKey>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="MainFeature" Title="Nexus Virtual Camera" Level="1">
+      <ComponentRef Id="ApplicationFiles" />
+      <ComponentRef Id="NativeBridge" />
+      <ComponentRef Id="MediaSourceRegistration" />
+    </Feature>
+  </Package>
+</Wix>
