@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Windows.Controls;
 using NexusVirtualCamera.App.Models;
 using NexusVirtualCamera.App.Services;
 
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     private const string LatestInstallerUrl = "https://github.com/nemo-01658/NexusVirtualCamera/releases/latest/download/NexusVirtualCamera-Setup.msi";
     private readonly CameraDiscoveryService _discovery = new();
     private readonly CameraPreviewService _preview = new();
+    private readonly ObsWebSocketService _obs = new();
     private NativeVirtualCameraClient? _nativeCamera;
     private readonly DispatcherTimer _reconnectTimer;
     private CancellationTokenSource _lifetime = new();
@@ -33,6 +35,11 @@ public partial class MainWindow : Window
     public ObservableCollection<CameraDeviceModel> Cameras { get; } = new();
     public ObservableCollection<CameraFormatModel> Resolutions { get; } = new();
     public ObservableCollection<string> FrameRates { get; } = new();
+    public ObservableCollection<ObsSceneModel> ObsScenes { get; } = new();
+    public ObservableCollection<ObsSceneItemModel> ObsSceneItems { get; } = new();
+
+    private bool _suppressObsSceneChange;
+    private bool _suppressObsSourceChange;
 
     public MainWindow()
     {
@@ -40,6 +47,8 @@ public partial class MainWindow : Window
         InputCameraCombo.ItemsSource = Cameras;
         ResolutionCombo.ItemsSource = Resolutions;
         FpsCombo.ItemsSource = FrameRates;
+        ObsSceneCombo.ItemsSource = ObsScenes;
+        ObsSourceList.ItemsSource = ObsSceneItems;
 
         _preview.FrameReady += Preview_FrameReady;
         _preview.PreviewFailed += Preview_PreviewFailed;
@@ -193,6 +202,153 @@ public partial class MainWindow : Window
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         await RefreshCamerasAsync();
+    }
+
+    private async void ObsConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_obs.IsConnected)
+        {
+            ObsConnectButton.IsEnabled = false;
+            try
+            {
+                await _obs.DisconnectAsync();
+                ObsScenes.Clear();
+                ObsSceneItems.Clear();
+                ObsSceneCombo.IsEnabled = false;
+                ObsSourceList.IsEnabled = false;
+                ObsRefreshButton.IsEnabled = false;
+                ObsStatusText.Text = "Not connected";
+                ObsConnectButton.Content = "Connect OBS";
+                AppendDiagnostic("Disconnected from OBS WebSocket.");
+            }
+            finally
+            {
+                ObsConnectButton.IsEnabled = true;
+            }
+            return;
+        }
+
+        if (!int.TryParse(ObsPortText.Text, out var port) || port is < 1 or > 65535)
+        {
+            ObsStatusText.Text = "Enter a valid OBS WebSocket port.";
+            return;
+        }
+
+        ObsConnectButton.IsEnabled = false;
+        ObsStatusText.Text = "Connecting...";
+        try
+        {
+            await _obs.ConnectAsync(ObsHostText.Text.Trim(), port, ObsPasswordBox.Password, _lifetime.Token);
+            ObsConnectButton.Content = "Disconnect OBS";
+            ObsRefreshButton.IsEnabled = true;
+            ObsSceneCombo.IsEnabled = true;
+            ObsSourceList.IsEnabled = true;
+            ObsStatusText.Text = "Connected to OBS.";
+            AppendDiagnostic($"Connected to OBS WebSocket at {ObsHostText.Text.Trim()}:{port}.");
+            await RefreshObsScenesAsync();
+        }
+        catch (Exception ex)
+        {
+            ObsStatusText.Text = $"OBS connection failed: {ex.Message}";
+            AppendDiagnostic($"OBS connection failed: {ex.Message}");
+            await _obs.DisconnectAsync();
+        }
+        finally
+        {
+            ObsConnectButton.IsEnabled = true;
+        }
+    }
+
+    private async void ObsRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshObsScenesAsync();
+    }
+
+    private async Task RefreshObsScenesAsync()
+    {
+        if (!_obs.IsConnected)
+            return;
+
+        try
+        {
+            var selectedName = (ObsSceneCombo.SelectedItem as ObsSceneModel)?.Name;
+            var scenes = await _obs.GetScenesAsync(_lifetime.Token);
+            _suppressObsSceneChange = true;
+            try
+            {
+                ObsScenes.Clear();
+                foreach (var scene in scenes)
+                    ObsScenes.Add(scene);
+                ObsSceneCombo.SelectedItem = ObsScenes.FirstOrDefault(scene => scene.Name == selectedName) ?? ObsScenes.FirstOrDefault();
+            }
+            finally
+            {
+                _suppressObsSceneChange = false;
+            }
+
+            if (ObsSceneCombo.SelectedItem is ObsSceneModel selected)
+                await LoadObsSceneItemsAsync(selected.Name);
+            ObsStatusText.Text = $"Connected. {ObsScenes.Count} scene(s) available.";
+        }
+        catch (Exception ex)
+        {
+            ObsStatusText.Text = $"OBS refresh failed: {ex.Message}";
+            AppendDiagnostic($"OBS scene refresh failed: {ex.Message}");
+        }
+    }
+
+    private async void ObsSceneCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressObsSceneChange || ObsSceneCombo.SelectedItem is not ObsSceneModel scene || !_obs.IsConnected)
+            return;
+
+        try
+        {
+            await _obs.SetCurrentSceneAsync(scene.Name, _lifetime.Token);
+            await LoadObsSceneItemsAsync(scene.Name);
+            ObsStatusText.Text = $"Active scene: {scene.Name}";
+            AppendDiagnostic($"Switched OBS to scene '{scene.Name}'.");
+        }
+        catch (Exception ex)
+        {
+            ObsStatusText.Text = $"Scene switch failed: {ex.Message}";
+            AppendDiagnostic($"OBS scene switch failed: {ex.Message}");
+        }
+    }
+
+    private async Task LoadObsSceneItemsAsync(string sceneName)
+    {
+        var items = await _obs.GetSceneItemsAsync(sceneName, _lifetime.Token);
+        _suppressObsSourceChange = true;
+        try
+        {
+            ObsSceneItems.Clear();
+            foreach (var item in items)
+                ObsSceneItems.Add(item);
+        }
+        finally
+        {
+            _suppressObsSourceChange = false;
+        }
+    }
+
+    private async void ObsSourceCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressObsSourceChange || sender is not CheckBox checkBox || checkBox.DataContext is not ObsSceneItemModel item || ObsSceneCombo.SelectedItem is not ObsSceneModel scene || !_obs.IsConnected)
+            return;
+
+        try
+        {
+            var enabled = checkBox.IsChecked == true;
+            await _obs.SetSceneItemEnabledAsync(scene.Name, item.Id, enabled, _lifetime.Token);
+            item.IsEnabled = enabled;
+            AppendDiagnostic($"OBS source '{item.SourceName}' {(enabled ? "enabled" : "hidden")} in '{scene.Name}'.");
+        }
+        catch (Exception ex)
+        {
+            checkBox.IsChecked = item.IsEnabled;
+            AppendDiagnostic($"OBS source update failed: {ex.Message}");
+        }
     }
 
     private async void StartButton_Click(object sender, RoutedEventArgs e)
@@ -411,6 +567,7 @@ public partial class MainWindow : Window
         _lifetime.Cancel();
         await StopOutputAsync(userInitiated: true);
         await _preview.DisposeAsync();
+        await _obs.DisposeAsync();
         _reconnectTimer.Stop();
         Close();
     }
