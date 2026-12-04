@@ -1,12 +1,14 @@
 # Nexus Virtual Camera — Test Report
 
-**Status:** Windows acceptance pending
+**Status:** Build and MSI packaging passed; Windows runtime acceptance pending
 
 ## Static tests executed
 
 The Linux sandbox successfully executed project XML parsing, source invariant checks, compatibility declaration checks, and final source-archive integrity checks. These checks verify source structure only; they do not activate Media Foundation or deliver video frames.
 
 The first GitHub Actions Windows run (`47324125259`) failed during NuGet restore with `NU1213` before native compilation, WPF compilation, MSI generation, or runtime testing. This is recorded as a failed build attempt, not a passed test.
+
+GitHub Actions run `47329860295` passed native compilation, WPF compilation, payload verification, WiX MSI compilation, and artifact upload on the Windows runner. The artifact contains a 385,024-byte `NexusVirtualCamera-Setup.msi`. This is not a runtime camera test.
 
 ## Tests not executed
 

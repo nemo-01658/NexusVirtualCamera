@@ -43,15 +43,15 @@
 - Added `installer/NexusVirtualCamera.Installer.wixproj` and `installer/Package.wxs` for WiX v4.
 - The package is per-machine and x64, has a stable upgrade code, major-upgrade behavior, Start Menu/Desktop shortcuts, standard Add/Remove Programs uninstall behavior, native DLL payloads, and registration for the existing `VirtualCameraMediaSource` CLSID.
 - Installer source expects Release x64 native output under `src/MicrosoftVirtualCamera/x64/Release` and win-x64 WPF output under `src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64`.
-- Added `docs/build-report.md` and `docs/test-report.md`; they separate completed source checks from Windows-only build, installer, and camera acceptance tests.
-- Added `.github/workflows/windows-release.yml`, which builds Release|x64 on a Windows runner, requires `NexusVirtualCamera-Setup.msi`, validates required native payloads, and uploads the MSI plus build reports as an artifact. It has not been executed in this sandbox.
+- Added `docs/build-report.md` and `docs/test-report.md`; they separate completed source checks and Windows build/package validation from camera acceptance tests.
+- Added `.github/workflows/windows-release.yml`. Run `47329860295` successfully built Release|x64 on `windows-2022`, validated the required native payloads, generated `NexusVirtualCamera-Setup.msi` (385,024 bytes), and uploaded the MSI plus build reports as `NexusVirtualCamera-Windows-Release`.
 
 ## Not yet validated and not claimed as working
 
 - The Linux sandbox does not contain Visual Studio/MSBuild, the Windows SDK, .NET 10 Windows Desktop targeting packs, Media Foundation Frame Server, OBS Studio, Windows Camera, or a browser camera picker.
 - No Windows compilation has been run for the native bridge, WPF project, or WiX installer.
 - No `NexusVirtualCamera-Setup.msi` has been generated in this sandbox because WiX and the Windows build toolchain are unavailable.
-- The source tree is not connected to a Git repository in this environment, so no workflow run or remote artifact URL can be provided from here.
+- The source tree is connected to the public repository `nemo-01658/NexusVirtualCamera`; the successful workflow run and artifact are documented above.
 - No runtime test has confirmed that the OBS feed is visible through the independently enumerated Nexus Virtual Camera device in Windows Camera.
 - No browser camera-picker test has been run.
 - Static review cannot prove that the Windows Frame Server activates the registered source or that external clients receive samples; this requires a Windows runtime test with OBS and an external camera client.

@@ -45,4 +45,4 @@ The Windows build report must record compiler/tool versions, native linker outpu
 
 ## Automated Windows workflow
 
-`.github/workflows/windows-release.yml` provides the requested Windows build path. On a Windows runner it restores the legacy native NuGet packages, restores and builds the WPF project, verifies `NexusVirtualCamera.exe`, `VirtualCameraManager_WinRT.dll`, and `VirtualCameraMediaSource.dll`, builds WiX, requires `NexusVirtualCamera-Setup.msi`, copies the MSI and reports into `Release/NexusVirtualCamera`, and uploads the release directory and build binary logs as GitHub Actions artifacts. A corrected workflow run is still required after the restore fix.
+`.github/workflows/windows-release.yml` provides the requested Windows build path. Successful run `47329860295` on the `windows-2022` runner restored the native packages, built the required native DLLs, built the WPF application, verified the payload, built WiX, and uploaded `NexusVirtualCamera-Windows-Release`. The verified MSI is `NexusVirtualCamera-Setup.msi` at 385,024 bytes. This confirms compilation and packaging only; it does not confirm camera registration or external video delivery.

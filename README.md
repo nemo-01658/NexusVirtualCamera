@@ -16,7 +16,7 @@ The current source snapshot contains:
 - `src/NexusVirtualCamera.App`: the .NET 10 WPF dashboard targeting `net10.0-windows10.0.26100.0`, with OBS preview, reconnect logic, and native bridge client.
 - `installer`: the WiX v4 source for the Nexus MSI.
 
-The source implementation and installer definition are present. Windows compilation, MSI generation, device registration, and end-to-end camera validation remain Windows-only release gates and are not claimed as complete in this Linux snapshot.
+The source implementation and installer definition are present. Windows compilation and MSI generation have been completed by the public GitHub Actions workflow; device registration and end-to-end camera validation remain Windows runtime gates and are not claimed as complete here.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ The source implementation and installer definition are present. Windows compilat
 
 ## GitHub Actions Windows release
 
-`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera); the first Windows run reached restore but failed on a Windows SDK targeting-pack configuration issue that has been corrected in the source.
+`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera), and successful run [47329860295](https://github.com/nemo-01658/NexusVirtualCamera/actions/runs/47329860295) produced and verified the MSI artifact.
 
 ## Important limitation of this repository snapshot
 
