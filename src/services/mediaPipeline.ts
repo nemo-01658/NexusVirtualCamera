@@ -74,40 +74,69 @@ export async function deleteVideoBlob(key: string): Promise<void> {
 export async function enumerateCameraDevices(requestPermissionIfNeeded = false): Promise<{
   devices: CameraDeviceModel[];
   permissionDenied: boolean;
+  needsPermission: boolean;
 }> {
   if (!navigator.mediaDevices?.enumerateDevices) {
-    return { devices: [], permissionDenied: false };
+    return { devices: [], permissionDenied: false, needsPermission: false };
   }
 
   let permissionDenied = false;
-  if (requestPermissionIfNeeded && navigator.mediaDevices.getUserMedia) {
+  let permissionAlreadyGranted = false;
+
+  if (navigator.permissions?.query) {
+    try {
+      const perm = await navigator.permissions.query({ name: 'camera' as PermissionName });
+      if (perm.state === 'granted') permissionAlreadyGranted = true;
+      if (perm.state === 'denied') permissionDenied = true;
+    } catch {
+      // Some browsers do not support querying 'camera' permission
+    }
+  }
+
+  let initial = await navigator.mediaDevices.enumerateDevices();
+  let initialVideoInputs = initial.filter((d) => d.kind === 'videoinput');
+  const hasMaskedLabels = initialVideoInputs.some((d) => !d.label?.trim() || !d.deviceId);
+
+  if (
+    (requestPermissionIfNeeded || (permissionAlreadyGranted && hasMaskedLabels)) &&
+    navigator.mediaDevices.getUserMedia
+  ) {
     try {
       const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       tempStream.getTracks().forEach((t) => t.stop());
+      permissionDenied = false;
+      initial = await navigator.mediaDevices.enumerateDevices();
+      initialVideoInputs = initial.filter((d) => d.kind === 'videoinput');
     } catch (err) {
-      if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+      if (
+        err instanceof DOMException &&
+        (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
+      ) {
         permissionDenied = true;
       }
     }
   }
 
-  const all = await navigator.mediaDevices.enumerateDevices();
-  const videoInputs = all.filter((d) => d.kind === 'videoinput');
   const seen = new Set<string>();
   const devices: CameraDeviceModel[] = [];
   let unnamedIndex = 1;
 
-  for (const device of videoInputs) {
+  for (const device of initialVideoInputs) {
     const id = device.deviceId || `default-camera-${unnamedIndex}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    const label = device.label?.trim() || `Camera ${unnamedIndex}`;
+    const label = device.label?.trim() || `Camera ${unnamedIndex} (grant access to reveal name)`;
     if (label.toLowerCase().includes('nexus virtual camera')) continue;
     devices.push({ id, displayName: label });
     unnamedIndex++;
   }
 
-  return { devices, permissionDenied };
+  const needsPermission =
+    !permissionDenied &&
+    initialVideoInputs.length > 0 &&
+    initialVideoInputs.every((d) => !d.label?.trim());
+
+  return { devices, permissionDenied, needsPermission };
 }
 
 export async function openCameraStream(
@@ -120,24 +149,33 @@ export async function openCameraStream(
     throw new Error('Browser media capture API is not available in this context.');
   }
 
+  const hasExactId = Boolean(deviceId && !deviceId.startsWith('default-camera-'));
   const constraints: MediaStreamConstraints = {
     audio: false,
-    video:
-      deviceId && !deviceId.startsWith('default-camera-')
-        ? {
-            deviceId: { exact: deviceId },
-            width: { ideal: preferredWidth },
-            height: { ideal: preferredHeight },
-            frameRate: { ideal: preferredFps },
-          }
-        : {
-            width: { ideal: preferredWidth },
-            height: { ideal: preferredHeight },
-            frameRate: { ideal: preferredFps },
-          },
+    video: hasExactId
+      ? {
+          deviceId: { exact: deviceId },
+          width: { ideal: preferredWidth },
+          height: { ideal: preferredHeight },
+          frameRate: { ideal: preferredFps },
+        }
+      : {
+          width: { ideal: preferredWidth },
+          height: { ideal: preferredHeight },
+          frameRate: { ideal: preferredFps },
+        },
   };
 
-  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+  } catch {
+    // Fallback without resolution/fps constraints (required for OBS Virtual Camera & some virtual drivers)
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: hasExactId ? { deviceId: { exact: deviceId } } : true,
+    });
+  }
   const track = stream.getVideoTracks()[0];
   const settings = track?.getSettings();
   const caps = typeof track?.getCapabilities === 'function' ? track.getCapabilities() : undefined;

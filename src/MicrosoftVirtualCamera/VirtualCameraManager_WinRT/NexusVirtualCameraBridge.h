@@ -14,6 +14,13 @@ extern "C"
         _In_ int32_t lifetime,
         _Out_ uint64_t* handle);
 
+    // Creates a software-composited virtual camera backed by SimpleMediaSource
+    // reading live frames from the shared Nexus frame buffer.
+    __declspec(dllexport) HRESULT NexusVCam_CreateComposited(
+        _In_ LPCWSTR friendlyName,
+        _In_ int32_t lifetime,
+        _Out_ uint64_t* handle);
+
     __declspec(dllexport) HRESULT NexusVCam_Start(
         _In_ uint64_t handle,
         _Out_writes_to_(symbolicLinkCapacity, *symbolicLinkLength) LPWSTR symbolicLink,

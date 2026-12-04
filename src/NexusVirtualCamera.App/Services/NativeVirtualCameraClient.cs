@@ -43,6 +43,17 @@ public sealed class NativeVirtualCameraClient : IDisposable
         _removed = false;
     }
 
+    public void CreateComposited(string friendlyName)
+    {
+        if (IsCreated)
+            throw new InvalidOperationException("A virtual camera is already created.");
+
+        var hr = NexusVCam_CreateComposited(friendlyName, lifetime: 0, out var handle);
+        ThrowIfFailed(hr, "create composited virtual camera");
+        _handle = handle;
+        _removed = false;
+    }
+
     public void Start()
     {
         EnsureCreated();
@@ -108,6 +119,9 @@ public sealed class NativeVirtualCameraClient : IDisposable
 
     [DllImport(NativeDll, CharSet = CharSet.Unicode, ExactSpelling = true, CallingConvention = CallingConvention.Winapi)]
     private static extern int NexusVCam_Create(string friendlyName, string wrappedCameraSymbolicLink, int lifetime, out ulong handle);
+
+    [DllImport(NativeDll, CharSet = CharSet.Unicode, ExactSpelling = true, CallingConvention = CallingConvention.Winapi)]
+    private static extern int NexusVCam_CreateComposited(string friendlyName, int lifetime, out ulong handle);
 
     [DllImport(NativeDll, CharSet = CharSet.Unicode, ExactSpelling = true, CallingConvention = CallingConvention.Winapi)]
     private static extern int NexusVCam_Start(ulong handle, StringBuilder symbolicLink, uint symbolicLinkCapacity, out uint symbolicLinkLength);

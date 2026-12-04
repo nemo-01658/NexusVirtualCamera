@@ -111,6 +111,7 @@ export function App() {
   // Camera discovery & active streams
   const [cameras, setCameras] = useState<CameraDeviceModel[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
+  const [cameraNeedsPermission, setCameraNeedsPermission] = useState(false);
   const [cameraFormats, setCameraFormats] = useState<CameraFormatModel[]>([]);
   const [cameraStreams, setCameraStreams] = useState<Record<string, MediaStream>>({});
   const cameraStreamsRef = useRef<Record<string, MediaStream>>({});
@@ -263,8 +264,10 @@ export function App() {
     async (requestPermission = false) => {
       setAppState(NexusConnectionState.Discovering, 'Discovering camera devices...');
       try {
-        const { devices, permissionDenied } = await enumerateCameraDevices(requestPermission);
+        const { devices, permissionDenied, needsPermission } =
+          await enumerateCameraDevices(requestPermission);
         setCameras(devices);
+        setCameraNeedsPermission(needsPermission);
 
         if (permissionDenied) {
           setAppState(
@@ -278,7 +281,7 @@ export function App() {
           setSelectedCameraId('');
           setAppState(
             isVirtualCamLive ? NexusConnectionState.Running : NexusConnectionState.Idle,
-            'No physical camera devices detected. Video-file scenes remain ready.'
+            'No physical or virtual camera devices detected. Video-file scenes remain ready.'
           );
           return;
         }
@@ -289,7 +292,9 @@ export function App() {
 
         setAppState(
           isVirtualCamLive ? NexusConnectionState.Running : NexusConnectionState.InputReady,
-          `Found ${devices.length} camera device(s).`
+          needsPermission
+            ? `Detected ${devices.length} camera(s). Click Refresh / Allow to unlock OBS Virtual Camera & webcam names.`
+            : `Found ${devices.length} camera device(s).`
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1445,6 +1450,15 @@ export function App() {
                         </div>
 
                         <div className="flex-1 overflow-y-auto bg-[#101318] border border-[#2A2F39] rounded-[6px] p-1 space-y-0.5 mb-2">
+                          {cameraNeedsPermission && (
+                            <button
+                              type="button"
+                              onClick={() => void refreshCameras(true)}
+                              className="w-full mb-1 px-2 py-1.5 rounded-[5px] bg-[#3D7BFD]/15 border border-[#3D7BFD]/45 text-[#5A90FF] hover:bg-[#3D7BFD]/25 text-[11px] font-semibold text-left cursor-pointer"
+                            >
+                              Allow browser camera access to reveal OBS Virtual Camera &amp; webcams
+                            </button>
+                          )}
                           {cameras.length === 0 ? (
                             <div className="h-full min-h-[68px] flex flex-col items-center justify-center text-center px-2">
                               <span className="text-[11.5px] font-semibold text-[#9AA2B3]">
@@ -1461,19 +1475,29 @@ export function App() {
                           ) : (
                             cameras.map((cam) => {
                               const isSel = cam.id === selectedCameraId;
+                              const isVirtual =
+                                cam.displayName.toLowerCase().includes('virtual') ||
+                                cam.displayName.toLowerCase().includes('obs');
                               return (
                                 <button
                                   key={cam.id}
                                   type="button"
                                   onClick={() => setSelectedCameraId(cam.id)}
-                                  className={`w-full px-2 py-1.5 rounded-[5px] flex items-center gap-2 text-left text-[12px] cursor-pointer ${
+                                  className={`w-full px-2 py-1.5 rounded-[5px] flex items-center justify-between gap-2 text-left text-[12px] cursor-pointer ${
                                     isSel
                                       ? 'bg-[#3D7BFD]/15 border border-[#3D7BFD]/40 text-[#E9ECF2]'
                                       : 'border border-transparent text-[#E9ECF2] hover:bg-[#272C36]'
                                   }`}
                                 >
-                                  <Camera className="w-3.5 h-3.5 text-[#9AA2B3] shrink-0" />
-                                  <span className="truncate">{cam.displayName}</span>
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Camera className="w-3.5 h-3.5 text-[#9AA2B3] shrink-0" />
+                                    <span className="truncate">{cam.displayName}</span>
+                                  </div>
+                                  {isVirtual && (
+                                    <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-[#3D7BFD]/20 text-[#5A90FF] shrink-0">
+                                      VIRTUAL
+                                    </span>
+                                  )}
                                 </button>
                               );
                             })

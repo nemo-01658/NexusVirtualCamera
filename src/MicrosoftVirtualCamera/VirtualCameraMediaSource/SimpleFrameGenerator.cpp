@@ -2,6 +2,149 @@
 // Copyright (C) Microsoft Corporation. All rights reserved.
 //
 #include "pch.h"
+#include <algorithm>
+#include <cstring>
+
+namespace
+{
+    void BuildSharedFramePath(_Out_writes_(MAX_PATH) WCHAR* pathOut)
+    {
+        WCHAR publicDir[MAX_PATH] = { 0 };
+        DWORD copied = GetEnvironmentVariableW(L"PUBLIC", publicDir, MAX_PATH);
+        if (copied == 0 || copied >= MAX_PATH)
+        {
+            wcscpy_s(publicDir, MAX_PATH, L"C:\\Users\\Public");
+        }
+        swprintf_s(pathOut, MAX_PATH, L"%s\\NexusVirtualCamera\\frame_buffer.bin", publicDir);
+    }
+}
+
+SimpleFrameGenerator::~SimpleFrameGenerator()
+{
+    _CloseSharedBuffer();
+}
+
+void SimpleFrameGenerator::_CloseSharedBuffer()
+{
+    if (m_pMappedView != nullptr)
+    {
+        UnmapViewOfFile(m_pMappedView);
+        m_pMappedView = nullptr;
+    }
+    if (m_hMapping != nullptr)
+    {
+        CloseHandle(m_hMapping);
+        m_hMapping = nullptr;
+    }
+    if (m_hFile != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(m_hFile);
+        m_hFile = INVALID_HANDLE_VALUE;
+    }
+    m_mappedSize = 0;
+}
+
+bool SimpleFrameGenerator::_EnsureSharedBufferMapped()
+{
+    if (m_pMappedView != nullptr)
+    {
+        const auto* header = reinterpret_cast<const NexusSharedFrameHeader*>(m_pMappedView);
+        if (header->magic == NEXUS_FRAME_MAGIC && header->width > 0 && header->height > 0 &&
+            header->width <= 3840 && header->height <= 2160)
+        {
+            const SIZE_T needed = sizeof(NexusSharedFrameHeader) + static_cast<SIZE_T>(header->stride) * header->height;
+            if (needed <= m_mappedSize)
+            {
+                return true;
+            }
+        }
+        _CloseSharedBuffer();
+    }
+
+    WCHAR path[MAX_PATH] = { 0 };
+    BuildSharedFramePath(path);
+
+    HANDLE hFile = CreateFileW(
+        path,
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    LARGE_INTEGER fileSize{};
+    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart < static_cast<LONGLONG>(sizeof(NexusSharedFrameHeader)))
+    {
+        CloseHandle(hFile);
+        return false;
+    }
+
+    HANDLE hMap = CreateFileMappingW(hFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
+    if (hMap == nullptr)
+    {
+        CloseHandle(hFile);
+        return false;
+    }
+
+    const void* view = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+    if (view == nullptr)
+    {
+        CloseHandle(hMap);
+        CloseHandle(hFile);
+        return false;
+    }
+
+    m_hFile = hFile;
+    m_hMapping = hMap;
+    m_pMappedView = static_cast<const BYTE*>(view);
+    m_mappedSize = static_cast<SIZE_T>(fileSize.QuadPart);
+    return true;
+}
+
+bool SimpleFrameGenerator::TryReadConfiguredDimensions(_Out_ UINT32& width, _Out_ UINT32& height)
+{
+    width = 0;
+    height = 0;
+
+    WCHAR path[MAX_PATH] = { 0 };
+    BuildSharedFramePath(path);
+
+    HANDLE hFile = CreateFileW(
+        path,
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr);
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    NexusSharedFrameHeader header{};
+    DWORD bytesRead = 0;
+    const BOOL ok = ReadFile(hFile, &header, sizeof(header), &bytesRead, nullptr);
+    CloseHandle(hFile);
+
+    if (!ok || bytesRead < sizeof(header) || header.magic != NEXUS_FRAME_MAGIC)
+    {
+        return false;
+    }
+
+    if (header.width >= 160 && header.width <= 3840 && header.height >= 120 && header.height <= 2160)
+    {
+        width = header.width;
+        height = header.height;
+        return true;
+    }
+    return false;
+}
 
 HRESULT SimpleFrameGenerator::Initialize(_In_ IMFMediaType* pMediaType)
 {
@@ -17,15 +160,6 @@ HRESULT SimpleFrameGenerator::Initialize(_In_ IMFMediaType* pMediaType)
     return S_OK;
 }
 
-/*:
-   Writes to a buffer representing a 2D image.
-   Writes a different constant to each line based on row number and current time.
-   Assumes top down image, no negative stride and pBuf points to the begnning of the buffer of length len.
-   Param:
-   pBuf - pointer to beginning of buffer
-   pitch - line length in bytes
-   len - length of buffer in bytes
-*/
 HRESULT SimpleFrameGenerator::CreateFrame(
     _Inout_updates_bytes_(len) BYTE* pBuf,
     _In_ DWORD len,
@@ -34,14 +168,10 @@ HRESULT SimpleFrameGenerator::CreateFrame(
 {
     if (m_subType == MFVideoFormat_RGB32)
     {
-        DEBUG_MSG(L"RGB32 frames %s\n", winrt::to_hstring(MFVideoFormat_RGB32).data());
-
         RETURN_IF_FAILED(_CreateRGB32Frame(pBuf, len, pitch, m_width, m_height, rgbMask));
     }
-    else if(m_subType == MFVideoFormat_NV12)
+    else if (m_subType == MFVideoFormat_NV12)
     {
-        DEBUG_MSG(L"NV12 frames %s \n", winrt::to_hstring(MFVideoFormat_NV12).data());
-
         DWORD frameBuffLen = m_width * m_height * 4;
         wil::unique_cotaskmem_ptr<BYTE[]> spBuff = wil::make_unique_cotaskmem_nothrow<BYTE[]>(frameBuffLen);
         RETURN_IF_NULL_ALLOC(spBuff.get());
@@ -57,33 +187,92 @@ HRESULT SimpleFrameGenerator::CreateFrame(
     return S_OK;
 }
 
-//////////////////////////////////////////////////
-// private
-
 HRESULT SimpleFrameGenerator::_CreateRGB32Frame(
     _Inout_updates_bytes_(len) BYTE* pBuf,
     _In_ DWORD len,
     _In_ LONG pitch,
     _In_ DWORD width,
     _In_ DWORD height,
-    _In_ ULONG rgbMask )
+    _In_ ULONG rgbMask)
 {
     RETURN_HR_IF_NULL(E_INVALIDARG, pBuf);
-    if (len < (abs(pitch) * height ))
+    const LONG absPitch = pitch < 0 ? -pitch : pitch;
+    if (len < (static_cast<DWORD>(absPitch) * height))
     {
         return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
     }
 
-    LONGLONG curSysTimeInS = MFGetSystemTime() / (MFTIME)10000000;
-    int offset = curSysTimeInS % height;
+    if (_EnsureSharedBufferMapped() && m_pMappedView != nullptr)
+    {
+        const auto* header = reinterpret_cast<const NexusSharedFrameHeader*>(m_pMappedView);
+        if (header->magic == NEXUS_FRAME_MAGIC &&
+            header->active == 1 &&
+            header->width >= 160 && header->width <= 3840 &&
+            header->height >= 120 && header->height <= 2160 &&
+            header->stride >= header->width * 4)
+        {
+            const SIZE_T needed = sizeof(NexusSharedFrameHeader) + static_cast<SIZE_T>(header->stride) * header->height;
+            if (needed <= m_mappedSize)
+            {
+                const BYTE* srcBase = m_pMappedView + sizeof(NexusSharedFrameHeader);
+                const DWORD srcW = header->width;
+                const DWORD srcH = header->height;
+                const DWORD srcStride = header->stride;
 
+                if (srcW == width && srcH == height)
+                {
+                    const DWORD copyBytes = width * 4;
+                    for (DWORD r = 0; r < height; r++)
+                    {
+                        std::memcpy(pBuf + (static_cast<ptrdiff_t>(r) * pitch), srcBase + (static_cast<SIZE_T>(r) * srcStride), copyBytes);
+                    }
+                    return S_OK;
+                }
+
+                // Aspect-preserving letterbox/pillarbox scaling so output never stretches or distorts
+                for (DWORD r = 0; r < height; r++)
+                {
+                    std::memset(pBuf + (static_cast<ptrdiff_t>(r) * pitch), 0, width * 4);
+                }
+
+                const double srcAspect = static_cast<double>(srcW) / static_cast<double>(srcH);
+                const double dstAspect = static_cast<double>(width) / static_cast<double>(height);
+                DWORD drawW = width;
+                DWORD drawH = height;
+                if (srcAspect > dstAspect)
+                {
+                    drawH = (std::max)(1UL, static_cast<DWORD>(width / srcAspect));
+                }
+                else
+                {
+                    drawW = (std::max)(1UL, static_cast<DWORD>(height * srcAspect));
+                }
+                const DWORD offX = (width - drawW) / 2;
+                const DWORD offY = (height - drawH) / 2;
+
+                for (DWORD dy = 0; dy < drawH; dy++)
+                {
+                    const DWORD sy = (std::min)(srcH - 1, (dy * srcH) / drawH);
+                    const uint32_t* srcRow = reinterpret_cast<const uint32_t*>(srcBase + (static_cast<SIZE_T>(sy) * srcStride));
+                    uint32_t* dstRow = reinterpret_cast<uint32_t*>(pBuf + (static_cast<ptrdiff_t>(offY + dy) * pitch)) + offX;
+                    for (DWORD dx = 0; dx < drawW; dx++)
+                    {
+                        const DWORD sx = (std::min)(srcW - 1, (dx * srcW) / drawW);
+                        dstRow[dx] = srcRow[sx];
+                    }
+                }
+                return S_OK;
+            }
+        }
+    }
+
+    // Idle fallback frame (dark Nexus slate) when no live composited buffer is active yet
     for (unsigned int r = 0; r < height; r++)
     {
-        uint32_t* p = (uint32_t*)(pBuf + (r * pitch));
+        uint32_t* p = reinterpret_cast<uint32_t*>(pBuf + (static_cast<ptrdiff_t>(r) * pitch));
         for (unsigned int c = 0; c < width; c++)
         {
-            BYTE gray = (BYTE)(r + offset);
-            *p = ((uint32_t)gray << 16 | (uint32_t)gray << 8 | (uint32_t)gray) & rgbMask;
+            *p = 0xFF0E1014 & (rgbMask | 0xFF000000);
             p++;
         }
     }
@@ -112,7 +301,7 @@ void SimpleFrameGenerator::RGB32ToNV12(BYTE RGB1[8], BYTE RGB2[8], BYTE* pY1, BY
     RGB24ToY(RGB1[6], RGB1[5], RGB1[4], pY1 + 1);
     RGB24ToYUY2(RGB2[2], RGB2[1], RGB2[0], pY2, pUV, pUV + 1);
     RGB24ToY(RGB2[6], RGB2[5], RGB2[4], pY2 + 1);
-};
+}
 
 //////////////////////////////////////////////////
 // FrameFormatConverter

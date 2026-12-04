@@ -3,12 +3,33 @@
 //
 
 #include "pch.h"
+#include <vector>
+#include <utility>
 
-#define NUM_IMAGE_ROWS 480
-#define NUM_IMAGE_COLS 640
-#define BYTES_PER_PIXEL 4
-#define IMAGE_BUFFER_SIZE_BYTES (NUM_IMAGE_ROWS * NUM_IMAGE_COLS * BYTES_PER_PIXEL)
-#define IMAGE_ROW_SIZE_BYTES (NUM_IMAGE_COLS * BYTES_PER_PIXEL)
+namespace
+{
+    HRESULT CreateVideoMediaType(
+        _In_ const GUID& subtype,
+        _In_ UINT32 width,
+        _In_ UINT32 height,
+        _In_ double bytesPerPixel,
+        _COM_Outptr_ IMFMediaType** ppType)
+    {
+        wil::com_ptr_nothrow<IMFMediaType> spMediaType;
+        RETURN_IF_FAILED(MFCreateMediaType(&spMediaType));
+        RETURN_IF_FAILED(spMediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
+        RETURN_IF_FAILED(spMediaType->SetGUID(MF_MT_SUBTYPE, subtype));
+        RETURN_IF_FAILED(spMediaType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive));
+        RETURN_IF_FAILED(spMediaType->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE));
+        RETURN_IF_FAILED(MFSetAttributeSize(spMediaType.get(), MF_MT_FRAME_SIZE, width, height));
+        RETURN_IF_FAILED(MFSetAttributeRatio(spMediaType.get(), MF_MT_FRAME_RATE, 30, 1));
+        const uint32_t bitrate = static_cast<uint32_t>(width * bytesPerPixel * height * 8.0 * 30.0);
+        RETURN_IF_FAILED(spMediaType->SetUINT32(MF_MT_AVG_BITRATE, bitrate));
+        RETURN_IF_FAILED(MFSetAttributeRatio(spMediaType.get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1));
+        *ppType = spMediaType.detach();
+        return S_OK;
+    }
+}
 
 namespace winrt::WindowsSample::implementation
 {
@@ -21,7 +42,6 @@ namespace winrt::WindowsSample::implementation
         winrt::slim_lock_guard lock(m_Lock);
 
         wil::com_ptr_nothrow<IMFMediaTypeHandler> spTypeHandler;
-        wil::com_ptr_nothrow<IMFAttributes> attrs;
 
         RETURN_HR_IF_NULL(E_INVALIDARG, pSource);
         m_parent = pSource;
@@ -29,36 +49,47 @@ namespace winrt::WindowsSample::implementation
         m_dwStreamId = dwStreamId;
         m_allocatorUsage = allocatorUsage;
 
-        const uint32_t NUM_MEDIATYPES = 2;
-        wil::unique_cotaskmem_array_ptr<wil::com_ptr_nothrow<IMFMediaType>> mediaTypeList = wilEx::make_unique_cotaskmem_array<wil::com_ptr_nothrow<IMFMediaType>>(NUM_MEDIATYPES);
+        std::vector<std::pair<UINT32, UINT32>> resolutions;
+        auto addResolution = [&resolutions](UINT32 w, UINT32 h)
+        {
+            w &= ~1u;
+            h &= ~1u;
+            if (w < 160 || h < 120 || w > 3840 || h > 2160)
+            {
+                return;
+            }
+            for (const auto& existing : resolutions)
+            {
+                if (existing.first == w && existing.second == h)
+                {
+                    return;
+                }
+            }
+            resolutions.emplace_back(w, h);
+        };
 
-        // Initialize media type and set the video output media type.
-        wil::com_ptr_nothrow<IMFMediaType> spMediaType;
-        RETURN_IF_FAILED(MFCreateMediaType(&spMediaType));
-        spMediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-        spMediaType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
-        spMediaType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-        spMediaType->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE);
-        MFSetAttributeSize(spMediaType.get(), MF_MT_FRAME_SIZE, NUM_IMAGE_COLS, NUM_IMAGE_ROWS);
-        MFSetAttributeRatio(spMediaType.get(), MF_MT_FRAME_RATE, 30, 1);
-        // frame size * pixle bit size * framerate
-        uint32_t bitrate = (uint32_t)(NUM_IMAGE_COLS * 1.5 * NUM_IMAGE_ROWS * 8* 30);
-        spMediaType->SetUINT32(MF_MT_AVG_BITRATE, bitrate);
-        MFSetAttributeRatio(spMediaType.get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
-        mediaTypeList[0] = spMediaType.detach();
+        UINT32 cfgW = 0;
+        UINT32 cfgH = 0;
+        if (SimpleFrameGenerator::TryReadConfiguredDimensions(cfgW, cfgH))
+        {
+            addResolution(cfgW, cfgH);
+        }
+        addResolution(1920, 1080);
+        addResolution(1280, 720);
+        addResolution(640, 480);
+        addResolution(2560, 1440);
 
-        RETURN_IF_FAILED(MFCreateMediaType(&spMediaType));
-        spMediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-        spMediaType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
-        spMediaType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-        spMediaType->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE);
-        MFSetAttributeSize(spMediaType.get(), MF_MT_FRAME_SIZE, NUM_IMAGE_COLS, NUM_IMAGE_ROWS);
-        MFSetAttributeRatio(spMediaType.get(), MF_MT_FRAME_RATE, 30, 1);
-        // frame size * pixle bit size * framerate
-        bitrate = (uint32_t)(NUM_IMAGE_COLS * NUM_IMAGE_ROWS * 4 * 8* 30);
-        spMediaType->SetUINT32(MF_MT_AVG_BITRATE, bitrate);
-        MFSetAttributeRatio(spMediaType.get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
-        mediaTypeList[1] = spMediaType.detach();
+        const uint32_t NUM_MEDIATYPES = static_cast<uint32_t>(resolutions.size() * 2);
+        wil::unique_cotaskmem_array_ptr<wil::com_ptr_nothrow<IMFMediaType>> mediaTypeList =
+            wilEx::make_unique_cotaskmem_array<wil::com_ptr_nothrow<IMFMediaType>>(NUM_MEDIATYPES);
+        RETURN_IF_NULL_ALLOC(mediaTypeList.get());
+
+        uint32_t idx = 0;
+        for (const auto& [w, h] : resolutions)
+        {
+            RETURN_IF_FAILED(CreateVideoMediaType(MFVideoFormat_NV12, w, h, 1.5, &mediaTypeList[idx++]));
+            RETURN_IF_FAILED(CreateVideoMediaType(MFVideoFormat_RGB32, w, h, 4.0, &mediaTypeList[idx++]));
+        }
 
         RETURN_IF_FAILED(MFCreateAttributes(&m_spAttributes, 10));
         RETURN_IF_FAILED(_SetStreamAttributes(m_spAttributes.get()));

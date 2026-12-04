@@ -29,6 +29,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="28" Height="28" CornerRadius="7">
@@ -59,33 +60,48 @@
                         </StackPanel>
                     </ToggleButton>
                 </StackPanel>
-                <Border x:Name="OutputPill" Grid.Column="3" VerticalAlignment="Center" Background="{StaticResource PanelRaised}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="13" Padding="10,4" Margin="0,0,10,0">
+
+                <!-- Update available notification badge -->
+                <Button x:Name="UpdateAvailableBadge" Grid.Column="3" Visibility="Collapsed" Margin="0,0,10,0" Padding="10,4" MinHeight="26"
+                        Background="{StaticResource AccentSubtle}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                        Click="OpenUpdatesTab_Click" ToolTip="Click to view and install update">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource AccentHover}" Margin="0,0,6,0" />
+                        <TextBlock x:Name="UpdateBadgeText" Text="Update available" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentHover}" />
+                    </StackPanel>
+                </Button>
+
+                <Border x:Name="OutputPill" Grid.Column="4" VerticalAlignment="Center" Background="{StaticResource PanelRaised}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="13" Padding="10,4" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="OutputPillDot" Width="8" Height="8" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBlock x:Name="OutputPillText" Text="VIRTUAL CAM OFF" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
-                <Button x:Name="TopUpdateButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Update app to the latest release" Click="UpdateButton_Click" Width="32" Height="32" />
+                <Button x:Name="TopUpdateButton" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Check for updates" Click="OpenUpdatesTab_Click" Width="32" Height="32" />
             </Grid>
         </Border>
 
         <!-- Studio area -->
         <Grid x:Name="StudioGrid" Grid.Row="1" Margin="8,8,8,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="2*" MinHeight="120" />
+                <RowDefinition Height="2*" MinHeight="140" />
                 <RowDefinition Height="8" />
-                <RowDefinition Height="*" MinHeight="200" MaxHeight="520" />
+                <RowDefinition Height="*" MinHeight="220" MaxHeight="520" />
             </Grid.RowDefinitions>
 
-            <!-- Live preview -->
+            <!-- Live OBS-style Editable Canvas Preview -->
             <Border x:Name="PreviewHost" Grid.Row="0" Background="{StaticResource PreviewBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True" MouseLeftButtonDown="PreviewHost_MouseLeftButtonDown">
                 <Grid>
-                    <Border x:Name="PreviewFrame" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" BorderBrush="#26FFFFFF" BorderThickness="1" Background="#000000">
-                        <Grid>
-                            <Image x:Name="PreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <MediaElement x:Name="VideoPreview" Stretch="Uniform" Visibility="Collapsed" LoadedBehavior="Manual" UnloadedBehavior="Stop" MediaEnded="VideoPreview_MediaEnded" MediaOpened="VideoPreview_MediaOpened" MediaFailed="VideoPreview_MediaFailed" />
-                        </Grid>
-                    </Border>
+                    <Viewbox x:Name="CanvasViewbox" Stretch="Uniform" Margin="18,40,18,46">
+                        <Border BorderBrush="#26FFFFFF" BorderThickness="2" Background="#000000">
+                            <Grid x:Name="CanvasStageGrid" Width="1920" Height="1080">
+                                <!-- Output composited canvas (never contains selection UI) -->
+                                <Canvas x:Name="CompositionCanvas" Width="1920" Height="1080" Background="#050608" ClipToBounds="True" />
+                                <!-- Interactive selection & resize handles overlay -->
+                                <Canvas x:Name="SelectionOverlayCanvas" Width="1920" Height="1080" Background="Transparent" MouseLeftButtonDown="SelectionOverlayCanvas_MouseLeftButtonDown" />
+                            </Grid>
+                        </Border>
+                    </Viewbox>
 
                     <StackPanel x:Name="PreviewPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" MaxWidth="460" Margin="24">
                         <Border Width="64" Height="64" CornerRadius="32" Background="{StaticResource PanelRaised}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" HorizontalAlignment="Center">
@@ -107,12 +123,12 @@
                                 </Ellipse>
                             </Grid>
                         </Border>
-                        <TextBlock x:Name="PreviewTitle" Text="Select a camera" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,0" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="PreviewSubtitle" Text="Your live input preview will appear here" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock x:Name="PreviewTitle" Text="Add a camera or video source" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,0" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="PreviewSubtitle" Text="Add cameras or video files in the Sources panel below, then drag and resize them on this canvas." Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" />
                         <TextBlock x:Name="PreviewErrorText" Foreground="{StaticResource DangerBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
                     </StackPanel>
 
-                    <!-- Overlay chips -->
+                    <!-- Top overlay chips -->
                     <Grid VerticalAlignment="Top" Margin="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -123,16 +139,44 @@
                                 <Ellipse x:Name="PreviewLiveDot" Width="7" Height="7" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,7,0" />
                                 <TextBlock x:Name="PreviewLiveText" Text="PREVIEW" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                                 <Rectangle Width="1" Height="11" Fill="#33FFFFFF" Margin="9,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="PreviewSourceText" Text="No source" FontSize="11.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="360" />
+                                <TextBlock x:Name="PreviewSourceText" Text="Default scene" FontSize="11.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380" />
                             </StackPanel>
                         </Border>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Border x:Name="PreviewInfoChip" Style="{StaticResource Chip}" Visibility="Collapsed" Margin="0,0,6,0" IsHitTestVisible="False">
-                                <TextBlock x:Name="PreviewInfoText" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                            <Border x:Name="PreviewInfoChip" Style="{StaticResource Chip}" Margin="0,0,6,0" IsHitTestVisible="False">
+                                <TextBlock x:Name="PreviewInfoText" Text="1920 × 1080 · 30 FPS" FontSize="11" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                             </Border>
                             <Button x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;" Background="{StaticResource ChipBackground}" BorderBrush="#22FFFFFF" Foreground="{StaticResource TextPrimary}" ToolTip="Fullscreen preview (F11)" Click="FullscreenButton_Click" />
                         </StackPanel>
                     </Grid>
+
+                    <!-- Floating OBS positioning & layering toolbar -->
+                    <Border x:Name="CanvasSelectionToolbar" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10"
+                            Background="#EB15181E" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="6" Padding="8,4">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="SelectedSourceChipName" Text="Source" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" MaxWidth="130" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock x:Name="SelectedSourceCoordsText" Text="0,0 · 1920×1080" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Rectangle Width="1" Height="14" Fill="{StaticResource BorderBrush}" Margin="0,0,6,0" />
+
+                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE72B;" ToolTip="Move left 10px (ArrowLeft)" Click="NudgeLeft_Click" />
+                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE72A;" ToolTip="Move right 10px (ArrowRight)" Click="NudgeRight_Click" />
+                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE74A;" ToolTip="Move up 10px (ArrowUp)" Click="NudgeUp_Click" />
+                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE74B;" ToolTip="Move down 10px (ArrowDown)" Click="NudgeDown_Click" />
+
+                            <Rectangle Width="1" Height="14" Fill="{StaticResource BorderBrush}" Margin="6,0" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Center H" FontSize="11" ToolTip="Center horizontally" Click="AlignCenterH_Click" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Center V" FontSize="11" ToolTip="Center vertically" Click="AlignCenterV_Click" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Fit" FontSize="11" ToolTip="Fit to canvas (preserve aspect ratio)" Click="AlignFit_Click" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Fill" FontSize="11" ToolTip="Fill entire canvas" Click="AlignFill_Click" />
+
+                            <Rectangle Width="1" Height="14" Fill="{StaticResource BorderBrush}" Margin="6,0" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Layer Up" FontSize="11" ToolTip="Bring forward (render above)" Click="MoveLayerUp_Click" />
+                            <Button Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Content="Layer Down" FontSize="11" ToolTip="Send backward (render below)" Click="MoveLayerDown_Click" />
+
+                            <Rectangle Width="1" Height="14" Fill="{StaticResource BorderBrush}" Margin="6,0" />
+                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE74D;" Foreground="{StaticResource DangerBrush}" ToolTip="Delete selected source (Del)" Click="DeleteSelectedLayer_Click" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -141,13 +185,13 @@
             <!-- Docks -->
             <Grid x:Name="DockGrid" Grid.Row="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="200" />
+                    <ColumnDefinition Width="0.95*" MinWidth="185" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="1.45*" MinWidth="280" />
+                    <ColumnDefinition Width="1.95*" MinWidth="380" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="*" MinWidth="210" />
+                    <ColumnDefinition Width="0.85*" MinWidth="185" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="0.95*" MinWidth="210" />
+                    <ColumnDefinition Width="0.95*" MinWidth="195" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Scenes dock -->
@@ -175,12 +219,14 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="SourceGlyph" Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="2,0,10,0" />
+                                        <TextBlock x:Name="SourceGlyph" Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="2,0,8,0" />
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding SourceCount}" FontSize="10.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="6,0,0,0" />
                                     </Grid>
                                     <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding SourceType}" Value="Video">
+                                        <DataTrigger Binding="{Binding PrimaryKind}" Value="Video">
                                             <Setter TargetName="SourceGlyph" Property="Text" Value="&#xE714;" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
@@ -221,7 +267,7 @@
                     </Grid>
                 </Border>
 
-                <!-- Sources dock -->
+                <!-- Sources & Layering dock -->
                 <Border Grid.Column="2" Style="{StaticResource DockPanelBorder}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -242,13 +288,13 @@
                                 <TextBlock x:Name="SourceSceneText" Grid.Column="1" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
                                 <Border Grid.Column="2" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="2" VerticalAlignment="Center" Margin="0,0,2,0">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="CameraSourceRadio" GroupName="SceneSourceType" Tag="Camera" Style="{StaticResource SegmentRadio}" Checked="SourceTypeRadio_Checked" IsChecked="True" ToolTip="Use a camera device for this scene">
+                                        <RadioButton x:Name="CameraSourceRadio" GroupName="SceneSourceType" Tag="Camera" Style="{StaticResource SegmentRadio}" Checked="SourceTypeRadio_Checked" IsChecked="True" ToolTip="Add or switch camera sources">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="11" Foreground="{Binding (TextBlock.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Margin="0,0,6,0" />
                                                 <TextBlock Text="Camera" />
                                             </StackPanel>
                                         </RadioButton>
-                                        <RadioButton x:Name="VideoSourceRadio" GroupName="SceneSourceType" Tag="Video" Style="{StaticResource SegmentRadio}" Checked="SourceTypeRadio_Checked" ToolTip="Use a video file for this scene">
+                                        <RadioButton x:Name="VideoSourceRadio" GroupName="SceneSourceType" Tag="Video" Style="{StaticResource SegmentRadio}" Checked="SourceTypeRadio_Checked" ToolTip="Add or replace video file sources">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="11" Foreground="{Binding (TextBlock.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Margin="0,0,6,0" />
                                                 <TextBlock Text="Video file" />
@@ -259,114 +305,158 @@
                             </Grid>
                         </Border>
 
-                        <!-- Camera source -->
-                        <Grid x:Name="CameraSourcePanel" Grid.Row="1" Margin="10,10,10,10">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid>
-                                <TextBlock Text="CAMERA DEVICE" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="2,0,0,0" />
-                                <Button x:Name="RefreshButton" HorizontalAlignment="Right" Style="{StaticResource GhostButton}" MinHeight="24" Padding="8,2" Click="RefreshButton_Click" ToolTip="Search again for connected cameras">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
-                                        <TextBlock Text="Refresh" FontSize="11.5" />
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-                            <Border Grid.Row="1" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Margin="0,6,0,8">
-                                <Grid>
-                                    <ListBox x:Name="CameraList" Padding="4" SelectionChanged="CameraList_SelectionChanged">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid ToolTip="{Binding DisplayName}">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="&#xE960;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="2,0,10,0" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <StackPanel x:Name="CameraEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Margin="12">
-                                        <TextBlock Text="No cameras found" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" />
-                                        <TextBlock Text="Connect a camera, then press Refresh." Style="{StaticResource HintText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4,0,0" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                            <Grid Grid.Row="2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="SceneSourceText" Text="No camera source assigned" Style="{StaticResource HintText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,8,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                <Button x:Name="SaveSceneButton" Grid.Column="1" Click="SaveSceneButton_Click" IsEnabled="False" ToolTip="Save the selected camera as this scene's source">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
-                                        <TextBlock Text="Save to scene" />
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-                        </Grid>
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                        <!-- Video source -->
-                        <ScrollViewer x:Name="VideoSourcePanel" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="10">
-                                <Button x:Name="AddVideoButton" Click="BrowseVideoButton_Click" HorizontalContentAlignment="Stretch" Padding="0" Background="{StaticResource InputBackground}" BorderBrush="Transparent" ToolTip="Browse for a video file">
+                            <!-- Left: Active Scene Layers (Z-order) -->
+                            <Grid Grid.Column="0" Margin="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid Margin="2,0,2,6">
+                                    <TextBlock x:Name="LayerCountLabel" Text="SCENE LAYERS (0)" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                                    <TextBlock Text="Top renders above" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                     <Grid>
-                                        <Rectangle RadiusX="6" RadiusY="6" Stroke="{StaticResource BorderStrong}" StrokeThickness="1.5" StrokeDashArray="4 3" />
-                                        <StackPanel Margin="16,18" HorizontalAlignment="Center">
-                                            <Border Width="40" Height="40" CornerRadius="20" Background="{StaticResource AccentSubtle}" HorizontalAlignment="Center">
-                                                <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" HorizontalAlignment="Center" FontSize="16" Foreground="{StaticResource AccentHover}" />
-                                            </Border>
-                                            <TextBlock Text="Add Video Source" HorizontalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Margin="0,10,0,0" />
-                                            <TextBlock Text="Browse for MP4, MKV, AVI, MOV, WMV or WEBM" Style="{StaticResource HintText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,3,0,0" FontWeight="Normal" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
-                                <Border x:Name="VideoFileCard" Style="{StaticResource Card}" Visibility="Collapsed">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Width="38" Height="38" CornerRadius="6" Background="{StaticResource AccentSubtle}" VerticalAlignment="Top">
-                                            <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" HorizontalAlignment="Center" FontSize="16" Foreground="{StaticResource AccentHover}" />
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <TextBlock x:Name="VideoFileText" Text="No video selected" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                            <TextBlock x:Name="VideoPathText" Style="{StaticResource HintText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                <Ellipse x:Name="VideoStatusDot" Width="7" Height="7" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                <TextBlock x:Name="VideoStatusText" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
-                                            <Button x:Name="BrowseVideoButton" Click="BrowseVideoButton_Click" Margin="0,0,6,0" ToolTip="Choose a different video file">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#xE8E5;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
-                                                    <TextBlock Text="Replace" />
-                                                </StackPanel>
-                                            </Button>
-                                            <Button x:Name="RemoveVideoButton" Click="RemoveVideoButton_Click" Style="{StaticResource GhostButton}" ToolTip="Remove the video file from this scene">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
-                                                    <TextBlock Text="Remove" />
-                                                </StackPanel>
-                                            </Button>
-                                        </WrapPanel>
+                                        <ListBox x:Name="SourceLayerList" Padding="4" SelectionChanged="SourceLayerList_SelectionChanged">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid ToolTip="{Binding Name}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock x:Name="LayerGlyph" Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource AccentHover}" Margin="2,0,8,0" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock x:Name="HiddenBadge" Grid.Column="2" Text="Hidden" FontSize="10" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="6,0,2,0" Visibility="Collapsed" />
+                                                    </Grid>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Video">
+                                                            <Setter TargetName="LayerGlyph" Property="Text" Value="&#xE714;" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Visible}" Value="False">
+                                                            <Setter TargetName="HiddenBadge" Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock x:Name="LayerEmptyText" Text="No sources yet. Add a camera or video." Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="12" IsHitTestVisible="False" />
                                     </Grid>
                                 </Border>
-                                <TextBlock Style="{StaticResource HintText}" Margin="2,10,2,0" Text="Video files play in the Nexus preview. The current virtual-camera bridge outputs camera devices only." />
-                            </StackPanel>
-                        </ScrollViewer>
+                                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Button x:Name="LayerUpButton" Style="{StaticResource IconButton}" Content="&#xE74A;" ToolTip="Move layer up (above)" Click="MoveLayerUp_Click" IsEnabled="False" />
+                                    <Button x:Name="LayerDownButton" Style="{StaticResource IconButton}" Content="&#xE74B;" ToolTip="Move layer down (below)" Click="MoveLayerDown_Click" IsEnabled="False" />
+                                    <Button x:Name="LayerToggleVisButton" Style="{StaticResource IconButton}" Content="&#xE7B3;" ToolTip="Show or hide selected layer" Click="ToggleSelectedLayerVisibility_Click" IsEnabled="False" />
+                                    <Button x:Name="LayerDeleteButton" Style="{StaticResource IconButton}" Content="&#xE74D;" Foreground="{StaticResource DangerBrush}" ToolTip="Delete selected source" Click="DeleteSelectedLayer_Click" IsEnabled="False" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Grid.Column="1" Background="{StaticResource BorderBrush}" />
+
+                            <!-- Right: Camera or Video source actions -->
+                            <Grid Grid.Column="2">
+                                <!-- Camera source tab -->
+                                <Grid x:Name="CameraSourcePanel" Margin="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid>
+                                        <TextBlock Text="CAMERA DEVICES" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                        <Button x:Name="RefreshButton" HorizontalAlignment="Right" Style="{StaticResource GhostButton}" MinHeight="24" Padding="6,2" Click="RefreshButton_Click" ToolTip="Search again for connected &amp; OBS virtual cameras">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,5,0" />
+                                                <TextBlock Text="Refresh" FontSize="11" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <Border Grid.Row="1" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Margin="0,4,0,6">
+                                        <Grid>
+                                            <ListBox x:Name="CameraList" Padding="4" SelectionChanged="CameraList_SelectionChanged">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid ToolTip="{Binding DisplayName}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="&#xE960;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="2,0,8,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <StackPanel x:Name="CameraEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Margin="10">
+                                                <TextBlock Text="No cameras found" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" />
+                                                <TextBlock Text="Connect a camera or start OBS Virtual Cam, then press Refresh." Style="{StaticResource HintText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Grid Grid.Row="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="AddCameraSourceButton" Click="AddCameraSourceButton_Click" MinHeight="28" Padding="10,4" IsEnabled="False" ToolTip="Add selected camera as a new layer in the scene">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
+                                                <TextBlock Text="Add camera" FontSize="11.5" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="SwitchCameraButton" Grid.Column="1" Margin="6,0,0,0" MinHeight="28" Padding="10,4" Click="SwitchCameraButton_Click" IsEnabled="False" ToolTip="Switch selected camera layer to this device">
+                                            <TextBlock Text="Switch" FontSize="11.5" />
+                                        </Button>
+                                    </Grid>
+                                </Grid>
+
+                                <!-- Video source tab -->
+                                <ScrollViewer x:Name="VideoSourcePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="8">
+                                        <Button x:Name="AddVideoButton" Click="BrowseVideoButton_Click" HorizontalContentAlignment="Stretch" Padding="0" Background="{StaticResource InputBackground}" BorderBrush="Transparent" ToolTip="Browse for a video file to add to this scene">
+                                            <Grid>
+                                                <Rectangle RadiusX="6" RadiusY="6" Stroke="{StaticResource BorderStrong}" StrokeThickness="1.5" StrokeDashArray="4 3" />
+                                                <StackPanel Margin="12,14" HorizontalAlignment="Center">
+                                                    <Border Width="36" Height="36" CornerRadius="18" Background="{StaticResource AccentSubtle}" HorizontalAlignment="Center">
+                                                        <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" HorizontalAlignment="Center" FontSize="15" Foreground="{StaticResource AccentHover}" />
+                                                    </Border>
+                                                    <TextBlock Text="Add Video Source" HorizontalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                                    <TextBlock Text="MP4, MKV, AVI, MOV, WMV or WEBM" Style="{StaticResource HintText}" HorizontalAlignment="Center" TextAlignment="Center" FontSize="10.5" Margin="0,2,0,0" FontWeight="Normal" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                        <Border x:Name="VideoFileCard" Style="{StaticResource Card}" Margin="0,8,0,0" Padding="10" Visibility="Collapsed">
+                                            <StackPanel>
+                                                <TextBlock x:Name="VideoFileText" Text="No video selected" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                                <TextBlock x:Name="VideoPathText" Style="{StaticResource HintText}" FontSize="10.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                    <Ellipse x:Name="VideoStatusDot" Width="7" Height="7" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <TextBlock x:Name="VideoStatusText" FontSize="11" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <Button x:Name="ReplaceVideoButton" Click="ReplaceVideoButton_Click" MinHeight="26" Padding="8,3" Margin="0,0,6,0" ToolTip="Choose a different video file for this layer">
+                                                        <TextBlock Text="Replace" FontSize="11.5" />
+                                                    </Button>
+                                                    <Button x:Name="RemoveVideoButton" Click="DeleteSelectedLayer_Click" MinHeight="26" Padding="8,3" Style="{StaticResource GhostButton}" ToolTip="Remove this video layer">
+                                                        <TextBlock Text="Remove" FontSize="11.5" Foreground="{StaticResource DangerBrush}" />
+                                                    </Button>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Style="{StaticResource HintText}" FontSize="10.5" Margin="2,8,2,0" Text="Video sources composite directly into Nexus Virtual Camera output and can be layered above or below cameras." />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
                     </Grid>
                 </Border>
 
@@ -430,7 +520,7 @@
                         </Border>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="10">
-                                <Button x:Name="StartButton" Style="{StaticResource AccentButton}" MinHeight="38" Click="StartButton_Click" HorizontalContentAlignment="Center" ToolTip="Publish the selected camera as Nexus Virtual Camera">
+                                <Button x:Name="StartButton" Style="{StaticResource AccentButton}" MinHeight="38" Click="StartButton_Click" HorizontalContentAlignment="Center" ToolTip="Start Nexus Virtual Camera output (supports video, camera &amp; multi-layer scenes)">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="13" Foreground="#FFFFFF" Margin="0,0,8,0" />
                                         <TextBlock Text="Start Virtual Camera" Foreground="#FFFFFF" />
@@ -497,8 +587,8 @@
                     <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource WarningBrush}" Margin="0,0,9,0" VerticalAlignment="Center" />
                     <TextBlock x:Name="StatusText" Text="Idle" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 </StackPanel>
-                <TextBlock x:Name="StatusFormatText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="16,0" />
-                <TextBlock x:Name="StatusVersionText" Grid.Column="2" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusFormatText" Grid.Column="1" FontSize="11.5" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="16,0" Text="1920 × 1080 · 30 FPS" />
+                <TextBlock x:Name="StatusVersionText" Grid.Column="2" FontSize="11.5" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
             </Grid>
         </Border>
 
@@ -519,7 +609,7 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <Border x:Name="SettingsCard" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.ControlTabNavigation="Cycle" MaxWidth="820" MaxHeight="580" Margin="40" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="10">
+            <Border x:Name="SettingsCard" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.ControlTabNavigation="Cycle" MaxWidth="840" MaxHeight="610" Margin="40" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="10">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.5" Color="#000000" />
                 </Border.Effect>
@@ -538,12 +628,15 @@
                         </Grid>
                     </Border>
                     <TabControl x:Name="SettingsTabs" Grid.Row="1">
-                        <TabItem Header="Video">
+                        <!-- Tab 1: Video & Canvas Resolution -->
+                        <TabItem Header="Video &amp; Canvas">
                             <StackPanel>
-                                <TextBlock Text="Video" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Capabilities reported by the selected camera." Style="{StaticResource HintText}" Margin="0,4,0,18" />
-                                <TextBlock Text="CAMERA" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="Video &amp; Canvas Output" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Configure virtual camera canvas resolution, frame rate, and aspect ratio handling." Style="{StaticResource HintText}" Margin="0,4,0,16" />
+
+                                <TextBlock Text="ACTIVE CAMERA DEVICE" Style="{StaticResource FieldLabel}" />
                                 <TextBlock x:Name="SettingsCameraText" Text="No camera selected" TextTrimming="CharacterEllipsis" Margin="0,0,0,16" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -551,50 +644,143 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="RESOLUTION" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox x:Name="ResolutionCombo" DisplayMemberPath="DisplayName" SelectionChanged="OutputSetting_Changed" AutomationProperties.Name="Resolution" />
+                                        <TextBlock Text="OUTPUT RESOLUTION" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox x:Name="ResolutionCombo" DisplayMemberPath="Label" SelectionChanged="OutputPreset_Changed" AutomationProperties.Name="Resolution" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="FRAME RATE" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox x:Name="FpsCombo" SelectionChanged="OutputSetting_Changed" AutomationProperties.Name="Frame rate" />
+                                        <ComboBox x:Name="FpsCombo" SelectionChanged="OutputFps_Changed" AutomationProperties.Name="Frame rate" />
                                     </StackPanel>
                                 </Grid>
-                                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="12,10">
+
+                                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="12">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <TextBlock Text="CUSTOM CANVAS DIMENSIONS (PX)" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="ActiveDimensionsLabel" Text="Active: 1920 × 1080" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox x:Name="CustomWidthBox" Width="105" Text="1920" FontFamily="{StaticResource MonoFont}" />
+                                            <TextBlock Text="×" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="8,0" />
+                                            <TextBox x:Name="CustomHeightBox" Width="105" Text="1080" FontFamily="{StaticResource MonoFont}" />
+                                            <Button x:Name="ApplyCustomResolutionButton" Style="{StaticResource AccentButton}" Content="Apply" Margin="10,0,0,0" Padding="14,4" Click="ApplyCustomResolution_Click" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="CustomResolutionErrorText" Foreground="{StaticResource DangerBrush}" FontSize="11.5" Margin="0,8,0,0" Visibility="Collapsed" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <CheckBox x:Name="PreventDistortionCheck" Margin="0,14,0,0" Foreground="{StaticResource TextPrimary}" IsChecked="True"
+                                          Content="Maintain source aspect ratios inside bounding boxes (prevent stretching)"
+                                          Checked="PreventDistortionCheck_Changed" Unchecked="PreventDistortionCheck_Changed" />
+
+                                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="12,10">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentHover}" VerticalAlignment="Top" Margin="0,1,10,0" />
-                                        <TextBlock x:Name="FormatHint" Grid.Column="1" Text="Format is negotiated by the Windows camera client." Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
+                                        <TextBlock x:Name="FormatHint" Grid.Column="1" Text="Resolution updates resize the canvas and output stream while keeping aspect ratios." Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
                         </TabItem>
+
+                        <!-- Tab 2: Output -->
                         <TabItem Header="Output">
                             <StackPanel>
                                 <TextBlock Text="Output" FontSize="16" FontWeight="SemiBold" />
                                 <TextBlock Text="The independent Windows webcam device published by Nexus." Style="{StaticResource HintText}" Margin="0,4,0,18" />
                                 <TextBlock Text="DEVICE NAME" Style="{StaticResource FieldLabel}" />
                                 <TextBlock Text="Nexus Virtual Camera" Margin="0,0,0,16" />
+                                <TextBlock Text="OUTPUT FORMAT" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="SettingsOutputFormatText" Text="1920 × 1080 · 30 FPS" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,16" />
                                 <TextBlock Text="STATUS" Style="{StaticResource FieldLabel}" />
                                 <TextBlock Text="{Binding Text, ElementName=OutputDeviceText}" TextWrapping="Wrap" Margin="0,0,0,16" />
-                                <TextBlock Style="{StaticResource HintText}" Text="Select Nexus Virtual Camera in Windows Camera, Chrome, Discord, Zoom or any other camera client after pressing Start Virtual Camera." />
+                                <TextBlock Style="{StaticResource HintText}" Text="Both video-file scenes and camera scenes output through Nexus Virtual Camera. Select Nexus Virtual Camera in Chrome, Edge, Discord, Zoom, Meet, Teams, OBS, or Windows Camera." />
                             </StackPanel>
                         </TabItem>
-                        <TabItem Header="Updates">
+
+                        <!-- Tab 3: Auto Updates -->
+                        <TabItem x:Name="UpdatesTabItem" Header="Updates">
                             <StackPanel>
-                                <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Download and install the latest release from GitHub." Style="{StaticResource HintText}" Margin="0,4,0,18" />
-                                <TextBlock Text="INSTALLED VERSION" Style="{StaticResource FieldLabel}" />
-                                <TextBlock x:Name="AppVersionText" Margin="0,0,0,16" />
-                                <Button x:Name="UpdateButton" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Click="UpdateButton_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="12" Foreground="#FFFFFF" Margin="0,0,8,0" />
-                                        <TextBlock Text="Update app" Foreground="#FFFFFF" />
+                                <Grid Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="Auto Updates" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="Automatically detects GitHub releases, verifies SHA-256, and preserves all scenes &amp; settings." Style="{StaticResource HintText}" Margin="0,4,0,0" />
                                     </StackPanel>
-                                </Button>
-                                <TextBlock Style="{StaticResource HintText}" Margin="0,12,0,0" Text="The installer upgrades the existing installation in place. Accept the administrator prompt if Windows requests one." />
+                                    <Button x:Name="CheckUpdatesButton" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CheckUpdatesButton_Click" Padding="12,5">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" />
+                                            <TextBlock x:Name="CheckUpdatesLabel" Text="Check now" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="12">
+                                    <Grid>
+                                        <StackPanel>
+                                            <TextBlock Text="INSTALLED VERSION" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" />
+                                            <TextBlock x:Name="AppVersionText" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="AutoCheckUpdatesCheck" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}"
+                                                  Content="Automatically check for updates" IsChecked="True"
+                                                  Checked="AutoCheckUpdatesCheck_Changed" Unchecked="AutoCheckUpdatesCheck_Changed" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Release status card -->
+                                <Border x:Name="UpdateReleaseCard" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,0,0,12" Padding="12">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="ReleaseTitleText" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,8,0" />
+                                                <Border x:Name="ReleaseBadgeBorder" CornerRadius="4" Padding="6,2" Background="{StaticResource AccentSubtle}">
+                                                    <TextBlock x:Name="ReleaseBadgeText" Text="UP TO DATE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentHover}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock x:Name="ReleaseAssetText" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <TextBlock x:Name="ReleaseMetaText" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8" />
+                                        <TextBox x:Name="ReleaseNotesText" IsReadOnly="True" MaxHeight="84" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                                 FontSize="11.5" Foreground="{StaticResource TextSecondary}" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderBrush}" Margin="0,0,0,10" />
+
+                                        <!-- Real download progress -->
+                                        <StackPanel x:Name="UpdateProgressPanel" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <Grid Margin="0,0,0,4">
+                                                <TextBlock x:Name="UpdateProgressLabel" Text="Downloading..." FontSize="11.5" />
+                                                <TextBlock x:Name="UpdateProgressStats" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                            </Grid>
+                                            <ProgressBar x:Name="UpdateProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" Background="{StaticResource InputBackground}" Foreground="{StaticResource AccentBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" />
+                                        </StackPanel>
+
+                                        <!-- SHA-256 verification status -->
+                                        <Border x:Name="UpdateIntegrityBorder" Visibility="Collapsed" CornerRadius="5" BorderThickness="1" Padding="10,8" Margin="0,0,0,10" Background="{StaticResource InputBackground}" BorderBrush="{StaticResource BorderStrong}">
+                                            <StackPanel>
+                                                <TextBlock x:Name="UpdateIntegrityTitle" FontWeight="SemiBold" FontSize="12" />
+                                                <TextBlock x:Name="UpdateIntegrityHash" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Update action buttons -->
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="UpdateButton" Style="{StaticResource AccentButton}" Click="DownloadUpdateButton_Click" Margin="0,0,8,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="12" Foreground="#FFFFFF" Margin="0,0,8,0" />
+                                                    <TextBlock x:Name="DownloadUpdateButtonText" Text="Download &amp; Verify Update" Foreground="#FFFFFF" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Name="CancelDownloadButton" Visibility="Collapsed" Style="{StaticResource DangerButton}" Content="Cancel Download" Click="CancelDownloadButton_Click" Margin="0,0,8,0" />
+                                            <Button x:Name="InstallRestartButton" Visibility="Collapsed" Background="{StaticResource SuccessBrush}" BorderBrush="{StaticResource SuccessBrush}" Foreground="#08090C" Content="Install &amp; Restart" FontWeight="Bold" Click="InstallRestartButton_Click" Margin="0,0,8,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="UpdateErrorBanner" Visibility="Collapsed" Background="{StaticResource DangerSubtle}" BorderBrush="{StaticResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                                    <TextBlock x:Name="UpdateErrorText" Foreground="#FFD0D5" TextWrapping="Wrap" FontSize="12" />
+                                </Border>
+
+                                <TextBlock Style="{StaticResource HintText}" Text="Upgrades run in place via MSI and automatically restart Nexus Virtual Camera while keeping all scenes, canvas positions, and settings intact." />
                             </StackPanel>
                         </TabItem>
                     </TabControl>

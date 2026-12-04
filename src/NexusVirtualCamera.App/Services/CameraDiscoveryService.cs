@@ -1,6 +1,4 @@
 using NexusVirtualCamera.App.Models;
-using System.Collections.Generic;
-using System.Linq;
 using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
 
@@ -11,24 +9,42 @@ public sealed class CameraDiscoveryService
     public async Task<IReadOnlyList<CameraDeviceModel>> FindCameraDevicesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var devices = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
+
+        // Query both WinRT DeviceClass.VideoCapture and MediaDevice selector so physical cameras
+        // as well as FrameServer virtual cameras (such as OBS Virtual Camera) are discovered reliably.
+        var classDevices = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
         cancellationToken.ThrowIfCancellationRequested();
 
-        return devices
+        DeviceInformationCollection? selectorDevices = null;
+        try
+        {
+            selectorDevices = await DeviceInformation.FindAllAsync(MediaDevice.GetVideoCaptureSelector());
+        }
+        catch
+        {
+            // Fallback gracefully to classDevices only if selector fails on any OS build
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var combined = classDevices.Concat(selectorDevices ?? Enumerable.Empty<DeviceInformation>());
+
+        return combined
             .Where(device => !string.IsNullOrWhiteSpace(device.Id))
             .Where(device => !device.Name.Contains("Nexus Virtual Camera", StringComparison.OrdinalIgnoreCase))
-            .Select(device => new CameraDeviceModel(
-                device.Id,
-                device.Name))
             .GroupBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
+            .Select(group =>
+            {
+                var d = group.First();
+                return new CameraDeviceModel(d.Id, d.Name);
+            })
+            .OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
     public async Task<bool> IsPresentAsync(string deviceId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var devices = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
+        var devices = await FindCameraDevicesAsync(cancellationToken);
         return devices.Any(device => string.Equals(device.Id, deviceId, StringComparison.OrdinalIgnoreCase));
     }
 }

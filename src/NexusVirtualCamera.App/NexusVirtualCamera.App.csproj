@@ -10,10 +10,10 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>NexusVirtualCamera</AssemblyName>
-    <Version>0.1.5</Version>
+    <Version>0.1.7</Version>
     <!-- The exe is the MSI component key file; its file version must never decrease or major upgrades skip the app files. -->
-    <AssemblyVersion>1.0.8.0</AssemblyVersion>
-    <FileVersion>1.0.8.0</FileVersion>
+    <AssemblyVersion>1.0.10.0</AssemblyVersion>
+    <FileVersion>1.0.10.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RootNamespace>NexusVirtualCamera.App</RootNamespace>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>

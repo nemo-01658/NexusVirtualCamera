@@ -120,6 +120,61 @@ extern "C" HRESULT NexusVCam_Create(
     }
 }
 
+extern "C" HRESULT NexusVCam_CreateComposited(
+    LPCWSTR friendlyName,
+    int32_t lifetime,
+    uint64_t* handle)
+{
+    if (friendlyName == nullptr || handle == nullptr || friendlyName[0] == L'\0' || (lifetime != 0 && lifetime != 1))
+    {
+        return E_INVALIDARG;
+    }
+
+    *handle = 0;
+
+    try
+    {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    }
+    catch (const winrt::hresult_error& error)
+    {
+        if (error.code() != RPC_E_CHANGED_MODE)
+        {
+            return error.code();
+        }
+    }
+
+    try
+    {
+        std::lock_guard lock(g_mutex);
+        const HRESULT startupResult = EnsureMediaFoundationLocked();
+        if (FAILED(startupResult))
+        {
+            return startupResult;
+        }
+
+        const auto proxy = winrt::VirtualCameraManager_WinRT::implementation::VirtualCameraRegistrar::RegisterNewVirtualCamera(
+            winrt::VirtualCameraManager_WinRT::VirtualCameraKind::Synthetic,
+            static_cast<winrt::VirtualCameraManager_WinRT::VirtualCameraLifetime>(lifetime),
+            winrt::VirtualCameraManager_WinRT::VirtualCameraAccess::CurrentUser,
+            winrt::hstring(friendlyName),
+            winrt::hstring(L""));
+
+        const uint64_t newHandle = g_nextHandle++;
+        g_proxies.emplace(newHandle, proxy);
+        *handle = newHandle;
+        return S_OK;
+    }
+    catch (const winrt::hresult_error& error)
+    {
+        return error.code();
+    }
+    catch (...)
+    {
+        return E_FAIL;
+    }
+}
+
 extern "C" HRESULT NexusVCam_Start(
     uint64_t handle,
     LPWSTR symbolicLink,
