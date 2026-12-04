@@ -13,6 +13,8 @@ Nexus is its own WPF application, native Media Foundation camera bridge, and WiX
 5. Press **Start camera**.
 6. Select **Nexus Virtual Camera** in the destination application.
 
+The **Scenes** panel lets you create named scenes, assign a camera source, and switch between saved camera sources without leaving Nexus. Scenes are stored per user under the local application-data folder. A scene can also hold a video-file preview and sound settings; the current native virtual-camera bridge only outputs real camera devices, so video-file output requires the planned media-source bridge extension.
+
 The app automatically refreshes camera devices, preserves the selected device during reconnects, and reports runtime activity in the expandable Diagnostics panel.
 
 ## Features
@@ -22,6 +24,8 @@ The app automatically refreshes camera devices, preserves the selected device du
 - Exposes the selected source as an independent Windows virtual-camera device.
 - Handles camera disconnect, reconnect, and manual source switching.
 - Displays input resolution and frame-rate capabilities.
+- Provides internal scene management with camera source assignment.
+- Provides video-file preview selection and per-scene volume/mute controls.
 - Provides Start, Stop, Refresh, Update, and Diagnostics controls.
 - Uses a stable MSI upgrade path so newer releases replace the existing installation instead of creating duplicate installations.
 
@@ -59,7 +63,8 @@ Use **Update app** to download the MSI from the latest GitHub release. The insta
 5. Build `installer/NexusVirtualCamera.Installer.wixproj` with WiX v4.
 6. Install the resulting MSI elevated.
 7. Start Nexus, select a camera, press **Start camera**, and verify the device in Windows Camera and a browser camera picker.
-8. Test disconnect/reconnect, manual camera switching, repeated Start/Stop, update, uninstall, and clean reinstall.
+8. Create two scenes, assign different camera sources, switch between them, and verify the preview/output follows the active scene.
+9. Test disconnect/reconnect, manual camera switching, repeated Start/Stop, update, uninstall, and clean reinstall.
 
 ## GitHub Actions release
 

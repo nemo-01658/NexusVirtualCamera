@@ -7,7 +7,7 @@ extern "C"
 {
     // Creates a CameraWrapper virtual camera using the existing
     // VirtualCameraRegistrar implementation. The source symbolic link must
-    // identify the OBS Virtual Camera (or another real capture device).
+    // identify the selected camera (or another real capture device).
     __declspec(dllexport) HRESULT NexusVCam_Create(
         _In_ LPCWSTR friendlyName,
         _In_ LPCWSTR wrappedCameraSymbolicLink,

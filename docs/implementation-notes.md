@@ -12,6 +12,10 @@ The WPF dashboard enumerates Windows video capture devices through `Windows.Devi
 
 The app excludes its own Nexus device from the input list, remembers the selected symbolic link while output is requested, and does not silently switch to another device after a disconnect. A reconnect timer re-enumerates devices and recreates the output when the original source returns.
 
+## Internal scene manager
+
+Scenes are standalone Nexus objects stored as JSON under the current user's local application-data directory. Each scene can remember a camera source, a video-file preview path, volume, and mute state. Switching to a camera scene updates the selected input and therefore the preview/output source. Video files currently play in the WPF preview with local volume/mute controls; the native virtual-camera bridge still accepts real camera sources only, so video-file output requires a future Media Foundation file-source implementation. Audio playback remains application-local until a separate virtual-audio device layer is added.
+
 ## Installer upgrade path
 
 The WiX package is per-machine and x64. It retains a stable `UpgradeCode` (`2B6B3B0A-5C0A-4A38-9AA0-1CE67B8B4FA6`) and uses `MajorUpgrade` so a newer MSI replaces the existing product. Release builds pass a monotonic MSI version to `Package.wxs`.
