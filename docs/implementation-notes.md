@@ -12,6 +12,21 @@ The official Microsoft sample separates the native media source, installer, mana
 
 OBS Virtual Camera is enumerated as a camera capture device. Nexus stores its symbolic link and passes it to `IMFVirtualCamera::AddDeviceSourceInfo`. On activation, the native media source receives the associated camera source from Frame Server and exposes a passthrough camera stream. This keeps the output a real Windows camera device and avoids preview-window or screen-recording fakery.
 
+## OBS scene and source control
+
+The WPF dashboard has an optional OBS WebSocket 5 client implemented in `Services/ObsWebSocketService.cs`. It connects to the OBS WebSocket server, authenticates with the OBS challenge/salt handshake when a password is configured, and exposes these operations:
+
+- `GetSceneList` to populate the scene selector.
+- `SetCurrentProgramScene` when the user selects a scene.
+- `GetSceneItemList` to show the selected scene's sources.
+- `SetSceneItemEnabled` when a source visibility checkbox changes.
+
+This control channel is separate from the camera capture channel. OBS Virtual Camera can continue to be used without WebSocket enabled, while scene/source controls require the OBS WebSocket server to be enabled on the configured host and port.
+
+## Installer upgrade path
+
+The WiX package retains the stable `UpgradeCode` `2B6B3B0A-5C0A-4A38-9AA0-1CE67B8B4FA6`. Release builds pass a monotonic MSI version to `Package.wxs`, and `MajorUpgrade` replaces the existing per-machine installation. The in-app updater invokes `msiexec.exe` with the downloaded release MSI rather than launching the file through an ambiguous shell association.
+
 ## Version behavior
 
 - Windows 11 build 22000 is the minimum API availability target.

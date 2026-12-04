@@ -2,6 +2,14 @@
 
 Nexus Virtual Camera is a Windows 11 virtual-camera application that exposes a selected camera source, including OBS Virtual Camera, as an independent Windows camera device.
 
+## Features
+
+- Wraps a selected Windows camera, including OBS Virtual Camera, as an independent Nexus Virtual Camera device.
+- Shows a live input preview and automatically reconnects when the selected camera is restarted.
+- Connects to OBS Studio through OBS WebSocket 5 to switch scenes and enable or hide sources in the selected scene.
+- Provides camera discovery, supported input formats, resolution/frame-rate capability display, Start/Stop controls, and an expandable Diagnostics panel.
+- Downloads the latest MSI from the GitHub release channel through the **Update app** button.
+
 ## Architecture
 
 The device layer uses the Windows 11 Media Foundation virtual-camera API (`MFCreateVirtualCamera` / `IMFVirtualCamera`) and a registered native custom Media Foundation media source. This is required because a normal WPF process cannot register itself as a webcam. The native source is based on Microsoft's official Windows-Camera Virtual Camera sample and uses the associated-camera-source path to wrap the selected input without a screen-capture workaround.
@@ -14,6 +22,8 @@ The current source snapshot contains:
 - `docs/source-code-gap-analysis.md` and `docs/implementation-status.md`: the file-level audit and incremental implementation record.
 - `docs/windows-compatibility.md`: the supported Windows build floor and rationale.
 - `src/NexusVirtualCamera.App`: the .NET 10 WPF dashboard targeting `net10.0-windows10.0.26100.0`, with OBS preview, reconnect logic, and native bridge client.
+- `src/NexusVirtualCamera.App/Services/ObsWebSocketService.cs`: the dependency-free OBS WebSocket 5 client used for scene and source management.
+- `src/NexusVirtualCamera.App/Models/ObsModels.cs`: scene and scene-item models used by the OBS controls.
 - `installer`: the WiX v4 source for the Nexus MSI.
 
 The source implementation and installer definition are present. Windows compilation and MSI generation have been completed by the public GitHub Actions workflow; device registration and end-to-end camera validation remain Windows runtime gates and are not claimed as complete here.
@@ -23,6 +33,24 @@ The source implementation and installer definition are present. Windows compilat
 - Windows 11 build 26100 or newer (Windows 11 24H2), x64.
 - Visual Studio with Desktop C++ workload, .NET 10 Windows Desktop tooling, Windows 11 SDK 26100, and WiX Toolset v4.
 - OBS Studio with OBS Virtual Camera started before selecting the input.
+
+## OBS Studio setup
+
+Nexus supports two OBS workflows. For a simple camera feed, start **OBS Virtual Camera** and select `OBS Virtual Camera` in the Nexus **Input source** panel. Nexus passes that real camera source through to the independent Nexus device; it does not capture the OBS window or generate synthetic frames.
+
+For scene control, enable the OBS WebSocket server in OBS Studio:
+
+1. Open **Tools > WebSocket Server Settings** in OBS Studio.
+2. Enable **Enable WebSocket server**.
+3. Keep the default port `4455`, or use the same port in Nexus.
+4. If authentication is enabled, copy the OBS WebSocket password into Nexus.
+5. In Nexus, open the **OBS Studio** panel, enter the host (normally `127.0.0.1`), port, and password, then select **Connect OBS**.
+
+After connecting, Nexus loads the OBS scene list. Selecting a scene switches OBS to that scene and loads its sources. Use the checkboxes under **Visible sources in selected scene** to show or hide individual scene sources. The OBS WebSocket connection is optional; the normal Windows camera workflow works without it.
+
+## Updating an installed version
+
+Use **Update app** to download the MSI from the latest GitHub release. The installer keeps one stable WiX `UpgradeCode`, uses monotonic MSI versions, and runs through `msiexec.exe`, so a newer release performs a major upgrade over the existing installation instead of creating a duplicate installation. The app closes before installation starts. If Windows asks for administrator approval, accept the UAC prompt.
 
 ## Build on Windows
 
@@ -36,7 +64,11 @@ The source implementation and installer definition are present. Windows compilat
 
 ## GitHub Actions Windows release
 
-`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera), and successful run [47329860295](https://github.com/nemo-01658/NexusVirtualCamera/actions/runs/47329860295) produced and verified the MSI artifact.
+`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. MSI versions advance with release tags so WiX `MajorUpgrade` can replace the previous installation. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera), and the current release is [v0.1.2](https://github.com/nemo-01658/NexusVirtualCamera/releases/tag/v0.1.2).
+
+## v0.1.2 project delivery
+
+The v0.1.2 release includes the OBS WebSocket scene/source controls, the collapsible Diagnostics panel, and the corrected MSI update path. The MSI was built and verified by GitHub Actions before publication. The release is available at [NexusVirtualCamera-Setup.msi](https://github.com/nemo-01658/NexusVirtualCamera/releases/download/v0.1.2/NexusVirtualCamera-Setup.msi).
 
 ## Important limitation of this repository snapshot
 
