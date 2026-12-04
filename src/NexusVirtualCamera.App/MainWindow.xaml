@@ -86,15 +86,8 @@
             </ScrollViewer>
         </Grid>
 
-        <Border Grid.Row="2" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,20,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="Diagnostics" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Top" Margin="0,0,18,0" />
-                <TextBox x:Name="DiagnosticsText" Grid.Column="1" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" MaxHeight="76" VerticalScrollBarVisibility="Auto" />
-            </Grid>
-        </Border>
+        <Expander Grid.Row="2" x:Name="DiagnosticsExpander" Header="Diagnostics" IsExpanded="False" Background="{StaticResource PanelBackground}" Foreground="{StaticResource TextSecondary}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="12" Margin="0,20,0,0">
+            <TextBox x:Name="DiagnosticsText" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" />
+        </Expander>
     </Grid>
 </Window>
