@@ -17,10 +17,14 @@
           <File Id="NexusVirtualCameraDll" Source="$(var.AppOutputDir)\NexusVirtualCamera.dll" />
           <File Id="NexusVirtualCameraDepsJson" Source="$(var.AppOutputDir)\NexusVirtualCamera.deps.json" />
           <File Id="NexusVirtualCameraRuntimeConfig" Source="$(var.AppOutputDir)\NexusVirtualCamera.runtimeconfig.json" />
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
-          <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
           <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
           <RegistryValue Root="HKLM" Key="Software\Nexus\Nexus Virtual Camera" Name="InstalledVersion" Type="string" Value="[ProductVersion]" />
+        </Component>
+
+        <Component Id="ApplicationShortcuts" Bitness="always64" Guid="A1A3F3A3-2F93-4A3F-9D0D-8F4B4D8B1F21">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Nexus Virtual Camera" Target="[INSTALLFOLDER]NexusVirtualCamera.exe" WorkingDirectory="INSTALLFOLDER" />
+          <RegistryValue Root="HKCU" Key="Software\Nexus\Nexus Virtual Camera" Name="ShortcutsInstalled" Type="integer" Value="1" />
         </Component>
 
         <Component Id="NativeBridge" Bitness="always64" Guid="*">
@@ -44,7 +48,8 @@
     <StandardDirectory Id="DesktopFolder" />
 
     <Feature Id="MainFeature" Title="Nexus Virtual Camera" Level="1">
-      <ComponentRef Id="ApplicationFiles" />
+    <ComponentRef Id="ApplicationFiles" />
+      <ComponentRef Id="ApplicationShortcuts" />
       <ComponentRef Id="NativeBridge" />
       <ComponentRef Id="MediaSourceRegistration" />
     </Feature>
