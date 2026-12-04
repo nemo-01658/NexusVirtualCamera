@@ -25,6 +25,8 @@ Run `47324609761` confirmed that restore then passed, but native compilation fai
 
 Run `47325102495` used the VS2022 image and reached the native sources. It exposed one source-level error: `MF_E_INVALID_STATE_TRANSITION` was used by the existing cleanup hardening without including `mferror.h`. The missing include has been added; the async-method message and .NET 10/Visual Studio compatibility message were warnings, while the undeclared identifier caused the failure.
 
+Run `47326088979` passed the native source compilation checks for the Nexus components but the complete legacy solution subsequently failed in `VirtualCameraManager_App` because its sample temporary signing certificate is absent. The release workflow now builds only `CameraKsPropertyHelper`, `VirtualCameraMediaSource`, and `VirtualCameraManager_WinRT`, which are the required native DLL projects for Nexus, and skips unrelated sample packaging/MSI projects.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.

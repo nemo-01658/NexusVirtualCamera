@@ -38,7 +38,21 @@ jobs:
 
       - name: Build native foundation Release x64
         shell: pwsh
-        run: msbuild $env:SOLUTION /m /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /v:minimal /bl:native-build.binlog
+        run: |
+          $nativeOutput = "$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\x64\Release"
+          $intRoot = "$env:GITHUB_WORKSPACE\build\native-obj"
+          New-Item -ItemType Directory -Force -Path $nativeOutput, $intRoot | Out-Null
+          $projects = @(
+            "$env:GITHUB_WORKSPACE\src\Shared\CameraKsPropertyHelper\CameraKsPropertyHelper.vcxproj",
+            "$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\VirtualCameraMediaSource\VirtualCameraMediaSource.vcxproj",
+            "$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.vcxproj"
+          )
+          foreach ($project in $projects) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($project)
+            $intDir = Join-Path $intRoot $name
+            msbuild $project /m /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /p:SolutionDir="$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\" /p:OutDir="$nativeOutput\" /p:IntDir="$intDir\" /v:minimal /bl:native-build-$name.binlog
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Restore WPF project
         shell: pwsh
@@ -46,7 +60,7 @@ jobs:
 
       - name: Build WPF application Release x64
         shell: pwsh
-        run: dotnet build src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj --configuration $env:CONFIGURATION --framework net10.0-windows10.0.26100.0 --no-restore -p:Platform=$env:PLATFORM -p:RuntimeIdentifier=win-x64
+        run: dotnet build src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj --configuration $env:CONFIGURATION --framework net10.0-windows10.0.26100.0 --no-restore -p:Platform=$env:PLATFORM -p:RuntimeIdentifier=win-x64 -p:BuildProjectReferences=false -p:SolutionDir="$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\"
 
       - name: Verify application and native payload
         shell: pwsh
@@ -94,6 +108,6 @@ jobs:
         with:
           name: NexusVirtualCamera-Build-Logs
           path: |
-            native-build.binlog
+            native-build-*.binlog
             installer-build.binlog
           if-no-files-found: warn
