@@ -519,7 +519,7 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <Border x:Name="SettingsCard" MaxWidth="820" MaxHeight="580" Margin="40" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="10">
+            <Border x:Name="SettingsCard" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.ControlTabNavigation="Cycle" MaxWidth="820" MaxHeight="580" Margin="40" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderStrong}" BorderThickness="1" CornerRadius="10">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.5" Color="#000000" />
                 </Border.Effect>

@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private (int Width, int Height) _lastFrameSize;
     private CameraSceneModel? _renamingScene;
     private bool _isPreviewFullscreen;
+    private IInputElement? _focusBeforeSettings;
     private WindowState _restoreWindowState;
     private WindowStyle _restoreWindowStyle;
     private ResizeMode _restoreResizeMode;
@@ -1112,12 +1113,18 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
+        _focusBeforeSettings = Keyboard.FocusedElement as IInputElement;
         SettingsOverlay.Visibility = Visibility.Visible;
         if (SettingsTabs.SelectedItem is System.Windows.Controls.TabItem tab)
             tab.Focus();
     }
 
-    private void CloseSettings() => SettingsOverlay.Visibility = Visibility.Collapsed;
+    private void CloseSettings()
+    {
+        SettingsOverlay.Visibility = Visibility.Collapsed;
+        _focusBeforeSettings?.Focus();
+        _focusBeforeSettings = null;
+    }
 
     private void CloseSettings_Click(object sender, RoutedEventArgs e) => CloseSettings();
 
