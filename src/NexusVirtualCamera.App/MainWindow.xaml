@@ -77,6 +77,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="StartButton" Content="Start camera" Background="{StaticResource AccentBrush}" Click="StartButton_Click" />
                                 <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="StopButton_Click" />
+                                <Button x:Name="UpdateButton" Content="Update app" Click="UpdateButton_Click" />
                             </StackPanel>
                             <TextBlock x:Name="OutputDeviceText" Text="Output device is stopped" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,14,0,0" />
                         </StackPanel>

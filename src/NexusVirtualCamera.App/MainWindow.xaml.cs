@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,6 +12,8 @@ namespace NexusVirtualCamera.App;
 
 public partial class MainWindow : Window
 {
+    private static readonly HttpClient UpdateClient = new() { Timeout = TimeSpan.FromMinutes(5) };
+    private const string LatestInstallerUrl = "https://github.com/nemo-01658/NexusVirtualCamera/releases/latest/download/NexusVirtualCamera-Setup.msi";
     private readonly CameraDiscoveryService _discovery = new();
     private readonly CameraPreviewService _preview = new();
     private NativeVirtualCameraClient? _nativeCamera;
@@ -238,13 +242,51 @@ public partial class MainWindow : Window
         OutputDeviceText.Text = $"Running as {_nativeCamera.SymbolicLink ?? "Nexus Virtual Camera"}";
         SetState(NexusConnectionState.Running, "Nexus Virtual Camera is active.");
         AppendDiagnostic($"Started CameraWrapper output for {camera.DisplayName}. No synthetic source is used.");
-        AppendDiagnostic("Preview capability selections are informational; native output is negotiated from the wrapped OBS source.");
+        AppendDiagnostic("Preview capability selections are informational; native output is negotiated from the selected camera source.");
         return Task.CompletedTask;
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
     {
         await StopOutputAsync(userInitiated: true);
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        SetState(NexusConnectionState.Stopping, "Downloading the latest Nexus update...");
+        var installerPath = Path.Combine(Path.GetTempPath(), $"NexusVirtualCamera-Setup-{Guid.NewGuid():N}.msi");
+        try
+        {
+            await using (var response = await UpdateClient.GetStreamAsync(LatestInstallerUrl, _lifetime.Token))
+            await using (var output = File.Create(installerPath))
+            {
+                await response.CopyToAsync(output, _lifetime.Token);
+            }
+
+            AppendDiagnostic($"Downloaded update installer to {installerPath}.");
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                UseShellExecute = true
+            });
+
+            _closePending = true;
+            _lifetime.Cancel();
+            await StopOutputAsync(userInitiated: true);
+            await _preview.DisposeAsync();
+            _reconnectTimer.Stop();
+            Application.Current.Shutdown();
+        }
+        catch (OperationCanceledException) when (_closePending)
+        {
+        }
+        catch (Exception ex)
+        {
+            try { File.Delete(installerPath); } catch { }
+            UpdateButton.IsEnabled = true;
+            SetState(NexusConnectionState.Faulted, $"Update failed: {ex.Message}");
+        }
     }
 
     private async Task StopOutputAsync(bool userInitiated)
