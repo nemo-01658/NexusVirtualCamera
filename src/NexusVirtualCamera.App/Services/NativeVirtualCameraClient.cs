@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -9,6 +11,23 @@ public sealed class NativeVirtualCameraClient : IDisposable
     private const string NativeDll = "VirtualCameraManager_WinRT.dll";
     private ulong _handle;
     private bool _removed;
+
+    static NativeVirtualCameraClient()
+    {
+        NativeLibrary.SetDllImportResolver(typeof(NativeVirtualCameraClient).Assembly, ResolveNativeLibrary);
+    }
+
+    private static IntPtr ResolveNativeLibrary(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+    {
+        if (!string.Equals(libraryName, NativeDll, StringComparison.OrdinalIgnoreCase))
+            return IntPtr.Zero;
+
+        var path = Path.Combine(AppContext.BaseDirectory, NativeDll);
+        if (!File.Exists(path))
+            throw new DllNotFoundException($"Native bridge DLL was not found at '{path}'. Reinstall the latest Nexus Virtual Camera MSI.");
+
+        return NativeLibrary.Load(path);
+    }
 
     public bool IsCreated => _handle != 0;
     public string? SymbolicLink { get; private set; }

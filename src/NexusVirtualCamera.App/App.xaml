@@ -24,6 +24,7 @@
         </Style>
         <Style TargetType="ComboBox">
             <Setter Property="Foreground" Value="#172033" />
+            <Setter Property="TextElement.Foreground" Value="#172033" />
             <Setter Property="Background" Value="#FFFFFF" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
             <Setter Property="Padding" Value="10,7" />
@@ -32,16 +33,19 @@
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
                         <Setter Property="Foreground" Value="#172033" />
+                        <Setter Property="TextElement.Foreground" Value="#172033" />
                         <Setter Property="Background" Value="#FFFFFF" />
                         <Setter Property="Padding" Value="10,7" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Style.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
                                 <Setter Property="Background" Value="{StaticResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
                                 <Setter Property="Background" Value="{StaticResource AccentBrush}" />
                             </Trigger>
                         </Style.Triggers>
