@@ -424,8 +424,10 @@ public partial class MainWindow : Window
             AppendDiagnostic($"Downloaded update installer to {installerPath}.");
             Process.Start(new ProcessStartInfo
             {
-                FileName = installerPath,
-                UseShellExecute = true
+                FileName = "msiexec.exe",
+                Arguments = $"/i \"{installerPath}\" /passive /norestart",
+                UseShellExecute = true,
+                Verb = "runas"
             });
             Process.Start(new ProcessStartInfo
             {

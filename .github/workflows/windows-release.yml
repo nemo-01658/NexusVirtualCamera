@@ -140,7 +140,15 @@ jobs:
 
       - name: Build WiX MSI
         shell: pwsh
-        run: dotnet build installer/NexusVirtualCamera.Installer.wixproj --configuration $env:CONFIGURATION -p:Platform=$env:PLATFORM -bl:installer-build.binlog
+        run: |
+          # The existing v0.1.1 MSI used 1.0.4.0. Keep MSI versions monotonic so
+          # WiX MajorUpgrade replaces the installed product instead of duplicating it.
+          $installerVersion = '1.0.5.0'
+          if ($env:GITHUB_REF -match '^refs/tags/v(\d+)\.(\d+)\.(\d+)$') {
+            $installerVersion = "1.0.$([int]$matches[3] + 3).0"
+          }
+          Write-Host "Building MSI version $installerVersion"
+          dotnet build installer/NexusVirtualCamera.Installer.wixproj --configuration $env:CONFIGURATION -p:Platform=$env:PLATFORM -p:InstallerVersion=$installerVersion -bl:installer-build.binlog
 
       - name: Locate and validate MSI
         id: locate-msi
