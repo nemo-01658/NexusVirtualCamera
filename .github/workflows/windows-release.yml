@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows-release:
@@ -161,6 +161,9 @@ jobs:
           $output = "Release/NexusVirtualCamera"
           New-Item -ItemType Directory -Force -Path $output | Out-Null
           Copy-Item $msi.FullName "$output/NexusVirtualCamera-Setup.msi"
+          $hash = (Get-FileHash -Path "$output/NexusVirtualCamera-Setup.msi" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  NexusVirtualCamera-Setup.msi" | Out-File -FilePath "$output/NexusVirtualCamera-Setup.msi.sha256" -Encoding ascii -NoNewline
+          Write-Host "Generated MSI SHA-256: $hash"
           Copy-Item README.md "$output/README.md"
           Copy-Item docs/build-report.md "$output/build-report.md"
           Copy-Item docs/test-report.md "$output/test-report.md"
@@ -182,3 +185,25 @@ jobs:
             native-build-*.binlog
             installer-build.binlog
           if-no-files-found: warn
+
+      - name: Publish MSI and checksum to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $msiPath = "Release/NexusVirtualCamera/NexusVirtualCamera-Setup.msi"
+          $shaPath = "Release/NexusVirtualCamera/NexusVirtualCamera-Setup.msi.sha256"
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
+          if ($exists) {
+            Write-Host "Uploading MSI and SHA-256 checksum to existing release $tag..."
+            gh release upload $tag $msiPath $shaPath --clobber
+          } else {
+            Write-Host "Creating GitHub release $tag with MSI and SHA-256 checksum..."
+            gh release create $tag $msiPath $shaPath --title $tag --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
