@@ -73,7 +73,9 @@ jobs:
           $required = @(
             "$app/NexusVirtualCamera.exe",
             "$app/VirtualCameraManager_WinRT.dll",
-            "$app/VirtualCameraMediaSource.dll"
+            "$app/VirtualCameraMediaSource.dll",
+            "$app/Microsoft.Windows.SDK.NET.dll",
+            "$app/WinRT.Runtime.dll"
           )
           foreach ($path in $required) {
             if (!(Test-Path $path)) { throw "Missing required build output: $path" }

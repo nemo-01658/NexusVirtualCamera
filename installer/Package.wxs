@@ -17,6 +17,8 @@
           <File Id="NexusVirtualCameraDll" Source="$(var.AppOutputDir)\NexusVirtualCamera.dll" />
           <File Id="NexusVirtualCameraDepsJson" Source="$(var.AppOutputDir)\NexusVirtualCamera.deps.json" />
           <File Id="NexusVirtualCameraRuntimeConfig" Source="$(var.AppOutputDir)\NexusVirtualCamera.runtimeconfig.json" />
+          <File Id="MicrosoftWindowsSdkNet" Source="$(var.AppOutputDir)\Microsoft.Windows.SDK.NET.dll" />
+          <File Id="WinRTRuntime" Source="$(var.AppOutputDir)\WinRT.Runtime.dll" />
           <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
           <RegistryValue Root="HKLM" Key="Software\Nexus\Nexus Virtual Camera" Name="InstalledVersion" Type="string" Value="[ProductVersion]" />
         </Component>

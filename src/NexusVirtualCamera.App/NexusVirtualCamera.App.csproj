@@ -24,11 +24,15 @@
   <Target Name="CopyNexusNativeDependencies" AfterTargets="Build" Condition="'$(Platform)' == 'x64'">
     <PropertyGroup>
       <NativeOutputDir>$(SolutionDir)$(Platform)\$(Configuration)</NativeOutputDir>
+      <WindowsSdkRefRuntimeDir>$(NuGetPackageRoot)microsoft.windows.sdk.net.ref\$(WindowsSdkPackageVersion)\lib\net6.0</WindowsSdkRefRuntimeDir>
     </PropertyGroup>
     <ItemGroup>
       <NexusNativeDependency Include="$(NativeOutputDir)\VirtualCameraManager_WinRT.dll" Condition="Exists('$(NativeOutputDir)\VirtualCameraManager_WinRT.dll')" />
       <NexusNativeDependency Include="$(NativeOutputDir)\VirtualCameraMediaSource.dll" Condition="Exists('$(NativeOutputDir)\VirtualCameraMediaSource.dll')" />
+      <WindowsSdkRuntimeDependency Include="$(WindowsSdkRefRuntimeDir)\Microsoft.Windows.SDK.NET.dll" Condition="Exists('$(WindowsSdkRefRuntimeDir)\Microsoft.Windows.SDK.NET.dll')" />
+      <WindowsSdkRuntimeDependency Include="$(WindowsSdkRefRuntimeDir)\WinRT.Runtime.dll" Condition="Exists('$(WindowsSdkRefRuntimeDir)\WinRT.Runtime.dll')" />
     </ItemGroup>
     <Copy SourceFiles="@(NexusNativeDependency)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(WindowsSdkRuntimeDependency)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>
