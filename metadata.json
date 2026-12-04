@@ -1,0 +1,7 @@
+{
+  "name": "Nexus Virtual Camera",
+  "description": "Standalone virtual camera studio for previewing cameras and video files, managing scenes, mixing scene audio, and controlling Nexus Virtual Camera output.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
