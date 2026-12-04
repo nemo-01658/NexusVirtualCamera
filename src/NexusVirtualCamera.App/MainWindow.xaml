@@ -72,9 +72,9 @@
         <!-- Studio area -->
         <Grid x:Name="StudioGrid" Grid.Row="1" Margin="8,8,8,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="*" MinHeight="200" />
+                <RowDefinition Height="2*" MinHeight="120" />
                 <RowDefinition Height="8" />
-                <RowDefinition Height="286" MinHeight="230" MaxHeight="520" />
+                <RowDefinition Height="*" MinHeight="200" MaxHeight="520" />
             </Grid.RowDefinitions>
 
             <!-- Live preview -->
@@ -462,7 +462,7 @@
         </Grid>
 
         <!-- Diagnostics drawer -->
-        <Border x:Name="DiagnosticsPanel" Grid.Row="2" Style="{StaticResource DockPanelBorder}" Margin="8,8,8,0" Height="190" Visibility="Collapsed">
+        <Border x:Name="DiagnosticsPanel" Grid.Row="2" Style="{StaticResource DockPanelBorder}" Margin="8,8,8,0" Height="150" Visibility="Collapsed">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
