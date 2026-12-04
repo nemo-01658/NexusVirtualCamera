@@ -28,6 +28,16 @@
           <File Id="MSVCP140CodecvtIds" Source="$(var.AppOutputDir)\msvcp140_codecvt_ids.dll" />
           <File Id="Concrt140" Source="$(var.AppOutputDir)\concrt140.dll" />
           <File Id="VCCorLib140" Source="$(var.AppOutputDir)\vccorlib140.dll" />
+          <File Id="VCRuntime140App" Source="$(var.AppOutputDir)\vcruntime140_app.dll" />
+          <File Id="VCRuntime140_1App" Source="$(var.AppOutputDir)\vcruntime140_1_app.dll" />
+          <File Id="MSVCP140App" Source="$(var.AppOutputDir)\msvcp140_app.dll" />
+          <File Id="MSVCP140_1App" Source="$(var.AppOutputDir)\msvcp140_1_app.dll" />
+          <File Id="MSVCP140_2App" Source="$(var.AppOutputDir)\msvcp140_2_app.dll" />
+          <File Id="MSVCP140AtomicWaitApp" Source="$(var.AppOutputDir)\msvcp140_atomic_wait_app.dll" />
+          <File Id="VCCorLib140App" Source="$(var.AppOutputDir)\vccorlib140_app.dll" />
+          <File Id="Concrt140App" Source="$(var.AppOutputDir)\concrt140_app.dll" />
+          <File Id="VComp140App" Source="$(var.AppOutputDir)\vcomp140_app.dll" />
+          <File Id="VCamp140App" Source="$(var.AppOutputDir)\vcamp140_app.dll" />
           <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
           <RegistryValue Root="HKLM" Key="Software\Nexus\Nexus Virtual Camera" Name="InstalledVersion" Type="string" Value="[ProductVersion]" />
         </Component>

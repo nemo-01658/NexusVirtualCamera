@@ -106,6 +106,12 @@ jobs:
           if ($crtFiles.Count -eq 0) { throw "The VC runtime directory contains no DLLs: $crtDir" }
           Copy-Item -LiteralPath $crtFiles.FullName -Destination $app -Force
           Write-Host "Bundled app-local VC runtime from $crtDir"
+          $forwarderDir = "$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\packages\Microsoft.VCRTForwarders.140.1.1.0\runtimes\win-x64\native\release"
+          if (!(Test-Path -LiteralPath $forwarderDir)) { throw "Could not locate UWP CRT forwarders: $forwarderDir" }
+          $forwarderFiles = Get-ChildItem -LiteralPath $forwarderDir -Filter '*_app.dll' -File
+          if ($forwarderFiles.Count -eq 0) { throw "No UWP CRT forwarder DLLs found in $forwarderDir" }
+          Copy-Item -LiteralPath $forwarderFiles.FullName -Destination $app -Force
+          Write-Host "Bundled UWP app CRT forwarders from $forwarderDir"
           Get-ChildItem $app -Filter '*140*.dll' | Select-Object Name,Length
           $required = @(
             "$app/NexusVirtualCamera.exe",
@@ -116,7 +122,17 @@ jobs:
             "$app/WinRT.Runtime.dll",
             "$app/vcruntime140.dll",
             "$app/vcruntime140_1.dll",
-            "$app/msvcp140.dll"
+            "$app/msvcp140.dll",
+            "$app/vcruntime140_app.dll",
+            "$app/vcruntime140_1_app.dll",
+            "$app/msvcp140_app.dll",
+            "$app/msvcp140_1_app.dll",
+            "$app/msvcp140_2_app.dll",
+            "$app/msvcp140_atomic_wait_app.dll",
+            "$app/vccorlib140_app.dll",
+            "$app/concrt140_app.dll",
+            "$app/vcomp140_app.dll",
+            "$app/vcamp140_app.dll"
           )
           foreach ($path in $required) {
             if (!(Test-Path $path)) { throw "Missing required build output: $path" }
