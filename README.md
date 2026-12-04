@@ -1,6 +1,17 @@
 # Nexus Virtual Camera
 
-Nexus Virtual Camera is a Windows 11 virtual-camera application that exposes a selected camera source, including OBS Virtual Camera, as an independent Windows camera device.
+Nexus Virtual Camera is a standalone Windows 11 virtual-camera application. It exposes a selected Windows camera as an independent Nexus camera device and can optionally integrate with OBS Studio for scene and source control. OBS is not required to install or run the core application.
+
+## Standalone project model
+
+Nexus is its own application, native camera bridge, and WiX installer. It does not run inside OBS, require an OBS plugin, or depend on an OBS project file. The core workflow is:
+
+1. Install Nexus Virtual Camera.
+2. Select any available Windows camera in Nexus.
+3. Start the Nexus virtual-camera output.
+4. Select **Nexus Virtual Camera** in Windows Camera, Chrome, Discord, Zoom, or another camera client.
+
+OBS Virtual Camera and the optional OBS WebSocket panel are supported integrations for users who want OBS scenes as their camera source; they are not required for the standalone workflow.
 
 ## Features
 
