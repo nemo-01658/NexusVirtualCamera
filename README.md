@@ -1,90 +1,78 @@
 # Nexus Virtual Camera
 
-Nexus Virtual Camera is a standalone Windows 11 virtual-camera application. It exposes a selected Windows camera as an independent Nexus camera device and can optionally integrate with OBS Studio for scene and source control. OBS is not required to install or run the core application.
+Nexus Virtual Camera is a standalone Windows 11 virtual-camera application. It wraps a selected Windows camera as an independent Nexus camera device for Windows Camera, Chrome, Discord, Zoom, and other camera clients.
 
-## Standalone project model
+## Standalone workflow
 
-Nexus is its own application, native camera bridge, and WiX installer. It does not run inside OBS, require an OBS plugin, or depend on an OBS project file. The core workflow is:
+Nexus is its own WPF application, native Media Foundation camera bridge, and WiX installer. It does not require another application, plugin, project file, or external service.
 
 1. Install Nexus Virtual Camera.
-2. Select any available Windows camera in Nexus.
-3. Start the Nexus virtual-camera output.
-4. Select **Nexus Virtual Camera** in Windows Camera, Chrome, Discord, Zoom, or another camera client.
+2. Connect the Windows camera you want to use.
+3. Select the camera in the **Input source** panel.
+4. Confirm the live preview.
+5. Press **Start camera**.
+6. Select **Nexus Virtual Camera** in the destination application.
 
-OBS Virtual Camera and the optional OBS WebSocket panel are supported integrations for users who want OBS scenes as their camera source; they are not required for the standalone workflow.
+The app automatically refreshes camera devices, preserves the selected device during reconnects, and reports runtime activity in the expandable Diagnostics panel.
 
 ## Features
 
-- Wraps a selected Windows camera, including OBS Virtual Camera, as an independent Nexus Virtual Camera device.
-- Shows a live input preview and automatically reconnects when the selected camera is restarted.
-- Connects to OBS Studio through OBS WebSocket 5 to switch scenes and enable or hide sources in the selected scene.
-- Provides camera discovery, supported input formats, resolution/frame-rate capability display, Start/Stop controls, and an expandable Diagnostics panel.
-- Downloads the latest MSI from the GitHub release channel through the **Update app** button.
+- Enumerates available Windows video capture devices.
+- Shows a live preview from the selected real camera.
+- Exposes the selected source as an independent Windows virtual-camera device.
+- Handles camera disconnect, reconnect, and manual source switching.
+- Displays input resolution and frame-rate capabilities.
+- Provides Start, Stop, Refresh, Update, and Diagnostics controls.
+- Uses a stable MSI upgrade path so newer releases replace the existing installation instead of creating duplicate installations.
 
 ## Architecture
 
-The device layer uses the Windows 11 Media Foundation virtual-camera API (`MFCreateVirtualCamera` / `IMFVirtualCamera`) and a registered native custom Media Foundation media source. This is required because a normal WPF process cannot register itself as a webcam. The native source is based on Microsoft's official Windows-Camera Virtual Camera sample and uses the associated-camera-source path to wrap the selected input without a screen-capture workaround.
+The device layer uses the Windows 11 Media Foundation virtual-camera API (`MFCreateVirtualCamera` / `IMFVirtualCamera`) and a registered native custom Media Foundation media source. The native source wraps the associated Windows camera source without screen capture or synthetic frames.
 
-The current source snapshot contains:
+The repository contains:
 
-- `src/MicrosoftVirtualCamera`: the native Media Foundation custom media source, registration helper, test project, and MSI project from Microsoft's official sample.
-- `src/Shared/CameraKsPropertyHelper`: the shared native dependency referenced by the existing solution and WinRT manager projects.
-- `docs/implementation-notes.md`: the Nexus-specific architecture, OBS input path, version behavior, and release validation gate.
-- `docs/source-code-gap-analysis.md` and `docs/implementation-status.md`: the file-level audit and incremental implementation record.
-- `docs/windows-compatibility.md`: the supported Windows build floor and rationale.
-- `src/NexusVirtualCamera.App`: the .NET 10 WPF dashboard targeting `net10.0-windows10.0.26100.0`, with OBS preview, reconnect logic, and native bridge client.
-- `src/NexusVirtualCamera.App/Services/ObsWebSocketService.cs`: the dependency-free OBS WebSocket 5 client used for scene and source management.
-- `src/NexusVirtualCamera.App/Models/ObsModels.cs`: scene and scene-item models used by the OBS controls.
-- `installer`: the WiX v4 source for the Nexus MSI.
-
-The source implementation and installer definition are present. Windows compilation and MSI generation have been completed by the public GitHub Actions workflow; device registration and end-to-end camera validation remain Windows runtime gates and are not claimed as complete here.
+- `src/MicrosoftVirtualCamera`: the native Media Foundation virtual-camera foundation, registration helper, and preserved sample projects.
+- `src/Shared/CameraKsPropertyHelper`: the shared native dependency.
+- `src/NexusVirtualCamera.App`: the .NET 10 WPF standalone dashboard.
+- `installer`: the WiX v4 per-machine x64 installer.
+- `docs`: architecture, build, compatibility, status, and test documentation.
 
 ## Requirements
 
-- Windows 11 build 26100 or newer (Windows 11 24H2), x64.
-- Visual Studio with Desktop C++ workload, .NET 10 Windows Desktop tooling, Windows 11 SDK 26100, and WiX Toolset v4.
-- OBS Studio with OBS Virtual Camera started before selecting the input.
-
-## OBS Studio setup
-
-Nexus supports two OBS workflows. For a simple camera feed, start **OBS Virtual Camera** and select `OBS Virtual Camera` in the Nexus **Input source** panel. Nexus passes that real camera source through to the independent Nexus device; it does not capture the OBS window or generate synthetic frames.
-
-For scene control, enable the OBS WebSocket server in OBS Studio:
-
-1. Open **Tools > WebSocket Server Settings** in OBS Studio.
-2. Enable **Enable WebSocket server**.
-3. Keep the default port `4455`, or use the same port in Nexus.
-4. If authentication is enabled, copy the OBS WebSocket password into Nexus.
-5. In Nexus, open the **OBS Studio** panel, enter the host (normally `127.0.0.1`), port, and password, then select **Connect OBS**.
-
-After connecting, Nexus loads the OBS scene list. Selecting a scene switches OBS to that scene and loads its sources. Use the checkboxes under **Visible sources in selected scene** to show or hide individual scene sources. The OBS WebSocket connection is optional; the normal Windows camera workflow works without it.
+- Windows 11 build 26100 or newer, x64.
+- Visual Studio with Desktop C++ workload.
+- .NET 10 Windows Desktop tooling.
+- Windows 11 SDK 26100.
+- WiX Toolset v4 for local MSI builds.
+- A Windows camera device and permission for the application to access it.
 
 ## Updating an installed version
 
-Use **Update app** to download the MSI from the latest GitHub release. The installer keeps one stable WiX `UpgradeCode`, uses monotonic MSI versions, and runs through `msiexec.exe`, so a newer release performs a major upgrade over the existing installation instead of creating a duplicate installation. The app closes before installation starts. If Windows asks for administrator approval, accept the UAC prompt.
+Use **Update app** to download the MSI from the latest GitHub release. The installer retains one stable WiX `UpgradeCode`, uses monotonic MSI versions, and runs through `msiexec.exe`. A newer release therefore performs a major upgrade over the existing installation instead of creating a duplicate installation. Accept the administrator approval prompt if Windows requests one.
 
 ## Build on Windows
 
 1. Open `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Visual Studio.
-2. Restore NuGet packages and build the native Microsoft foundation, `VirtualCameraMediaSource`, `CameraKsPropertyHelper`, and `VirtualCameraManager_WinRT` in Release|x64.
-3. Build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64. Confirm the native bridge and media-source DLLs are beside the application output.
-4. Build `installer/NexusVirtualCamera.Installer.wixproj` with WiX v4. Install the resulting MSI elevated.
-5. Start OBS Virtual Camera, launch Nexus, select the OBS device, and press **Start Camera**.
-6. Verify the independent Nexus device in Windows Camera and Chrome. The WPF preview alone is not sufficient validation.
-7. Test OBS shutdown/restart, reconnect, manual camera switching, repeated Start/Stop, upgrade, uninstall, and clean reinstall. Record results in `docs/implementation-status.md`.
+2. Restore packages and build the native projects in `Release|x64`.
+3. Build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in `Release|x64`.
+4. Confirm the native bridge and media-source DLLs are beside the WPF executable.
+5. Build `installer/NexusVirtualCamera.Installer.wixproj` with WiX v4.
+6. Install the resulting MSI elevated.
+7. Start Nexus, select a camera, press **Start camera**, and verify the device in Windows Camera and a browser camera picker.
+8. Test disconnect/reconnect, manual camera switching, repeated Start/Stop, update, uninstall, and clean reinstall.
 
-## GitHub Actions Windows release
+## GitHub Actions release
 
-`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. MSI versions advance with release tags so WiX `MajorUpgrade` can replace the previous installation. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera), and the current release is [v0.1.2](https://github.com/nemo-01658/NexusVirtualCamera/releases/tag/v0.1.2).
+`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores dependencies, builds Release|x64, verifies the native payload, builds the WiX MSI, validates `NexusVirtualCamera-Setup.msi`, and uploads the release artifact and build logs. MSI versions advance with release tags so WiX `MajorUpgrade` can replace the previous installation.
 
-## v0.1.2 project delivery
+The current published release is [v0.1.2](https://github.com/nemo-01658/NexusVirtualCamera/releases/tag/v0.1.2). Download the installer from [NexusVirtualCamera-Setup.msi](https://github.com/nemo-01658/NexusVirtualCamera/releases/download/v0.1.2/NexusVirtualCamera-Setup.msi).
 
-The v0.1.2 release includes the OBS WebSocket scene/source controls, the collapsible Diagnostics panel, and the corrected MSI update path. The MSI was built and verified by GitHub Actions before publication. The release is available at [NexusVirtualCamera-Setup.msi](https://github.com/nemo-01658/NexusVirtualCamera/releases/download/v0.1.2/NexusVirtualCamera-Setup.msi).
+## Validation status
 
-## Important limitation of this repository snapshot
+Windows compilation and MSI generation are validated by GitHub Actions. Actual camera registration, device enumeration, browser camera selection, reconnect behavior, and uninstall cleanup must still be verified on a Windows 11 machine with a real camera device.
 
-This source tree was prepared in a Linux sandbox that does not contain Visual Studio, MSBuild, the Windows SDK, .NET Windows Desktop tooling, WiX, OBS Studio, or a Windows camera frame-server environment. Compilation, MSI generation, and end-to-end device enumeration therefore must be performed on Windows. No claim is made here that release binaries exist or that the virtual device has been validated in Windows applications.
+The Linux sandbox does not contain Visual Studio, MSBuild, the Windows SDK, .NET Windows Desktop targeting packs, WiX, or a Windows camera frame-server environment.
 
 ## Attribution
 
-The native virtual-camera device implementation under `src/MicrosoftVirtualCamera` is derived from Microsoft's MIT-licensed Windows-Camera sample. See `src/MicrosoftVirtualCamera/README.md` and the repository license for attribution and the upstream build requirements.
+The native virtual-camera device implementation under `src/MicrosoftVirtualCamera` is derived from Microsoft's MIT-licensed Windows-Camera sample. See `src/MicrosoftVirtualCamera/README.md` and the repository license for attribution and upstream build requirements.

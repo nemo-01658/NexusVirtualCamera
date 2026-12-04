@@ -51,44 +51,6 @@
                 <StackPanel>
                     <Border Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,0,0,14">
                         <StackPanel>
-                            <TextBlock Text="OBS Studio" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="Switch scenes and manage visible sources through OBS WebSocket 5." Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,5,0,14" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <Label Content="Host" />
-                                    <TextBox x:Name="ObsHostText" Text="127.0.0.1" Margin="0,4,8,8" Padding="8,6" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Width="78">
-                                    <Label Content="Port" />
-                                    <TextBox x:Name="ObsPortText" Text="4455" Margin="0,4,0,8" Padding="8,6" />
-                                </StackPanel>
-                            </Grid>
-                            <Label Content="WebSocket password (optional)" />
-                            <PasswordBox x:Name="ObsPasswordBox" Margin="0,4,0,10" Padding="8,6" />
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="ObsConnectButton" Content="Connect OBS" Click="ObsConnectButton_Click" Background="{StaticResource AccentBrush}" />
-                                <Button x:Name="ObsRefreshButton" Content="Refresh scenes" Click="ObsRefreshButton_Click" IsEnabled="False" />
-                            </StackPanel>
-                            <TextBlock x:Name="ObsStatusText" Text="Not connected" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,0" />
-                            <Label Content="Scene" Margin="0,12,0,0" />
-                            <ComboBox x:Name="ObsSceneCombo" DisplayMemberPath="Name" SelectionChanged="ObsSceneCombo_SelectionChanged" IsEnabled="False" />
-                            <Label Content="Visible sources in selected scene" />
-                            <ListBox x:Name="ObsSourceList" Height="120" IsEnabled="False" Background="Transparent" BorderBrush="{StaticResource BorderBrush}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Content="{Binding SourceName}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="ObsSourceCheckBox_Click" Padding="4,5" />
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,0,0,14">
-                        <StackPanel>
                             <TextBlock Text="Input source" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock Text="Nexus only publishes a real camera wrapper; synthetic frames are never used." Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,5,0,14" />
                             <Label Content="Camera device" />

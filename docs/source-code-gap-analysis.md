@@ -4,7 +4,7 @@
 
 **Audit date:** 2026-12-04
 
-**Audit scope:** Native Media Foundation virtual-camera source, registrar/proxy, sample manager UI, installer projects, tests, project configuration, OBS integration feasibility, and requested Nexus product requirements.
+**Audit scope:** Native Media Foundation virtual-camera source, registrar/proxy, sample manager UI, installer projects, tests, project configuration, selected camera integration feasibility, and requested Nexus product requirements.
 
 ## Findings at a glance
 
@@ -17,7 +17,7 @@ The package contains the Microsoft Windows-Camera virtual-camera sample and its 
 - `VirtualCameraProxy` implements start, stop, remove, and symbolic-link discovery.
 - `VirtualCameraTest` contains native sample tests for synthetic, basic wrapper, and augmented wrapper modes.
 
-The package is **not yet a complete Nexus application**. The visible application is a UWP sample, not a .NET 10 WPF desktop dashboard. The installer executable is an interactive sample/test harness, not a branded product installer. There is no Nexus-specific application layer that owns OBS selection, preview, settings, reconnection, diagnostics, or release validation.
+The package is **not yet a complete Nexus application**. The visible application is a UWP sample, not a .NET 10 WPF desktop dashboard. The installer executable is an interactive sample/test harness, not a branded product installer. There is no Nexus-specific application layer that owns camera selection, preview, settings, reconnection, diagnostics, or release validation.
 
 ## Existing components and disposition
 
@@ -26,12 +26,12 @@ The package is **not yet a complete Nexus application**. The visible application
 | Component | Current role | Disposition |
 |---|---|---|
 | `VirtualCameraMediaSource` | Native COM Media Foundation source and activation factory | Preserve. Add only targeted fixes required for Nexus format negotiation, logging, or recovery. |
-| `HWMediaSource` | Basic passthrough wrapper | Preserve and use for the OBS output path initially. |
+| `HWMediaSource` | Basic passthrough wrapper | Preserve and use for the camera output path initially. |
 | `AugmentedMediaSource` | One-stream color wrapper with media-type filtering and custom DDI sample code | Preserve as the optional path if Nexus needs filtering or custom controls. |
 | `VirtualCameraMediaSourceActivate` | Chooses the associated-camera source or explicit symbolic-link fallback | Preserve. Validate both Windows 11 22621+ and the fallback path on the target OS. |
 | `VirtualCameraRegistrar` | Creates a virtual camera and supplies `AddDeviceSourceInfo` | Reuse behind a Nexus service boundary. Add product-safe validation and lifecycle handling. |
 | `VirtualCameraProxy` | Start/stop/remove wrapper around `IMFVirtualCamera` | Reuse, but audit idempotency and error cleanup before exposing it to WPF. |
-| `VirtualCameraTest` | Native unit and stream tests | Preserve, extend with OBS-specific acceptance tests on Windows. |
+| `VirtualCameraTest` | Native unit and stream tests | Preserve, extend with source-specific acceptance tests on Windows. |
 
 ### Replace or supersede at the application layer
 
@@ -55,35 +55,35 @@ Required work:
 - Add Nexus branding, application icon, dark dashboard, settings page, tray behavior, and structured MVVM-style view models.
 - Add a product-specific application service that owns camera discovery, registration, preview, persistence, logging, and reconnect policy.
 
-### 2. OBS Virtual Camera input selection — partial sample capability, product behavior missing
+### 2. selected camera input selection — partial sample capability, product behavior missing
 
 The sample UWP page calls `DeviceInformation.FindAllAsync(MediaDevice.GetVideoCaptureSelector())` and allows wrapping a generic camera. It does not:
 
-- Identify OBS Virtual Camera reliably by friendly name plus device metadata.
-- Prefer or remember the selected OBS device.
+- Identify selected camera reliably by friendly name plus device metadata.
+- Prefer or remember the selected camera device.
 - Reject Nexus itself and other virtual-camera cycles.
 - Expose a Nexus input model with symbolic link, friendly name, capabilities, and availability state.
-- Handle duplicate or stale OBS device entries.
+- Handle duplicate or stale camera device entries.
 
 Required work:
 
 - Enumerate camera devices through Windows device enumeration APIs in the WPF-facing layer.
-- Detect OBS using stable device properties where available, with friendly-name matching only as a fallback.
+- Detect selected camera using stable device properties where available, with friendly-name matching only as a fallback.
 - Persist the selected symbolic link and revalidate it before registration.
 - Exclude Nexus Virtual Camera and any device already owned by the current Nexus instance.
 
-### 3. OBS-to-native output path — native path exists, Nexus ownership missing
+### 3. selected camera-to-native output path — native path exists, Nexus ownership missing
 
 The existing architecture can use `VirtualCameraKind::CameraWrapper` with `AddDeviceSourceInfo`. `VirtualCameraMediaSourceActivate` first attempts to retrieve the associated camera source from Frame Server and then constructs `HWMediaSource`, which forwards samples from the wrapped source. This is the correct non-synthetic path and does not require copying frames through WPF.
 
 The missing product work is the lifecycle around it:
 
-- The WPF service must pass the selected OBS symbolic link to `VirtualCameraRegistrar`.
-- Nexus must always select `CameraWrapper` for a real OBS output; `Synthetic` must not be exposed as a production output mode.
-- Activation must be tested with the actual OBS Virtual Camera, not merely with the sample's synthetic mode or a physical camera.
+- The WPF service must pass the selected selected camera symbolic link to `VirtualCameraRegistrar`.
+- Nexus must always select `CameraWrapper` for a real camera output; `Synthetic` must not be exposed as a production output mode.
+- Activation must be tested with the actual selected camera, not merely with the sample's synthetic mode or a physical camera.
 - The product must surface activation failures from the native source with actionable diagnostics.
 
-No separate WPF-to-native frame-copy pipeline should be added unless Windows testing proves the associated-source path cannot consume OBS. Adding a second frame transport would add latency and unnecessary copies.
+No separate WPF-to-native frame-copy pipeline should be added unless Windows testing proves the associated-source path cannot consume selected camera. Adding a second frame transport would add latency and unnecessary copies.
 
 ### 4. Start/Stop and registration lifecycle — native primitive exists, product lifecycle incomplete
 
@@ -107,37 +107,37 @@ Required work:
 
 ### 5. Live preview — sample output preview only, Nexus dashboard missing
 
-`VirtualCameraControl.xaml.cs` previews the already-created virtual camera through `MediaCapture` and `MediaPlayer`. It does not provide a Nexus dashboard preview of the selected OBS input before output registration, nor does it manage preview ownership in a desktop WPF lifecycle.
+`VirtualCameraControl.xaml.cs` previews the already-created virtual camera through `MediaCapture` and `MediaPlayer`. It does not provide a Nexus dashboard preview of the selected camera input before output registration, nor does it manage preview ownership in a desktop WPF lifecycle.
 
 Required work:
 
-- Provide a WPF preview for the selected OBS input using Windows MediaCapture/Media Foundation-compatible desktop APIs.
+- Provide a WPF preview for the selected camera input using Windows MediaCapture/Media Foundation-compatible desktop APIs.
 - Keep preview initialization separate from virtual-camera output registration so preview failure cannot silently be mistaken for output success.
 - Make preview shutdown deterministic before device removal.
 - Test that the output device remains usable by another application while the dashboard preview is open.
 
 ### 6. Resolution and FPS — native negotiation exists, UI and capability model missing
 
-`AugmentedMediaSource::Start` reads the requested output media type and calls `SetCurrentMediaType` on the wrapped source handler. The sample does not expose a product-level list of supported resolution/FPS combinations, nor does it guarantee that OBS exposes every requested combination.
+`AugmentedMediaSource::Start` reads the requested output media type and calls `SetCurrentMediaType` on the wrapped source handler. The sample does not expose a product-level list of supported resolution/FPS combinations, nor does it guarantee that selected camera exposes every requested combination.
 
 Required work:
 
-- Query media types from the selected OBS source.
+- Query media types from the selected selected camera source.
 - Present only combinations supported by the source and the wrapper path.
 - Use exact frame-size and frame-rate attributes when starting the output.
 - If the source rejects the requested type, fall back to the closest supported type and report the actual active format.
-- Verify 480p, 720p, 1080p and 15/30/60 FPS combinations on the target OBS build rather than assuming support.
+- Verify 480p, 720p, 1080p and 15/30/60 FPS combinations on the target selected camera build rather than assuming support.
 
 ### 7. Automatic reconnection — missing
 
-The native sources forward `MEError` and source events, but there is no Nexus reconnect controller. `HWMediaSource` and `AugmentedMediaSource` do not independently recreate a disconnected OBS device or re-register the virtual camera. The current sample UI refreshes lists after generic failures but has no bounded retry policy.
+The native sources forward `MEError` and source events, but there is no Nexus reconnect controller. `HWMediaSource` and `AugmentedMediaSource` do not independently recreate a disconnected camera device or re-register the virtual camera. The current sample UI refreshes lists after generic failures but has no bounded retry policy.
 
 Required work:
 
 - Monitor source/device arrival and removal events.
-- Detect OBS shutdown, restart, and symbolic-link changes.
+- Detect camera disconnect, restart, and symbolic-link changes.
 - Stop the old virtual-camera source cleanly after a terminal source error.
-- Re-enumerate OBS, select the persisted device or a unique replacement, recreate the virtual-camera object with the same product identity, and start it.
+- Re-enumerate selected camera, select the persisted device or a unique replacement, recreate the virtual-camera object with the same product identity, and start it.
 - Use bounded exponential backoff with cancellation and a visible retry status.
 - Avoid reconnect loops when the user explicitly pressed Stop.
 
@@ -187,21 +187,21 @@ Additional configuration concerns:
 1. On Windows 11, restore the missing shared sample dependency and build the untouched native sample projects and native tests.
 2. Create the separate `NexusVirtualCamera.App` WPF/.NET 10 project without changing the native Media Foundation classes.
 3. Add a desktop interop/service layer over `VirtualCameraRegistrar` and `VirtualCameraProxy`.
-4. Implement camera enumeration and OBS selection, explicitly choosing `CameraWrapper` for production output.
+4. Implement camera enumeration and camera selection, explicitly choosing `CameraWrapper` for production output.
 5. Implement preview and format capability discovery.
 6. Implement guarded start/stop/remove state transitions and persisted settings.
-7. Add source/device event monitoring and bounded OBS reconnection.
+7. Add source/device event monitoring and bounded selected camera reconnection.
 8. Replace the sample installer experience with a branded installer that deploys the native COM media source and WPF app.
-9. Run native tests, then the complete OBS-to-Nexus acceptance matrix on Windows 11.
-10. Only after Windows Camera and at least one browser picker display the actual OBS feed should the project be marked complete.
+9. Run native tests, then the complete camera-to-Nexus acceptance matrix on Windows 11.
+10. Only after Windows Camera and at least one browser picker display the actual camera feed should the project be marked complete.
 
 ## Verification status in the current session
 
-The current execution environment is a Linux sandbox. It has no Visual Studio, Windows SDK, .NET SDK, OBS Studio, Windows camera frame server, or Windows Camera application. Therefore:
+The current execution environment is a Linux sandbox. It has no Visual Studio, Windows SDK, .NET SDK, camera application, Windows camera frame server, or Windows Camera application. Therefore:
 
 - No Windows compilation has been performed.
 - No native DLL has been registered.
-- No OBS camera has been enumerated.
+- No camera device has been enumerated.
 - No Nexus device has been created in Windows.
 - No Windows Camera/browser end-to-end test has passed.
 

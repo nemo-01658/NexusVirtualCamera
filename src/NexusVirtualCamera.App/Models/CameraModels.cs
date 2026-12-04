@@ -1,6 +1,6 @@
 namespace NexusVirtualCamera.App.Models;
 
-public sealed record CameraDeviceModel(string Id, string DisplayName, bool IsObsVirtualCamera)
+public sealed record CameraDeviceModel(string Id, string DisplayName)
 {
     public override string ToString() => DisplayName;
 }

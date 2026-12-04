@@ -8,13 +8,6 @@ namespace NexusVirtualCamera.App.Services;
 
 public sealed class CameraDiscoveryService
 {
-    private static readonly string[] ObsNames =
-    [
-        "OBS Virtual Camera",
-        "OBS Camera",
-        "OBS Studio Virtual Camera"
-    ];
-
     public async Task<IReadOnlyList<CameraDeviceModel>> FindCameraDevicesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -26,8 +19,7 @@ public sealed class CameraDiscoveryService
             .Where(device => !device.Name.Contains("Nexus Virtual Camera", StringComparison.OrdinalIgnoreCase))
             .Select(device => new CameraDeviceModel(
                 device.Id,
-                device.Name,
-                ObsNames.Any(name => device.Name.Contains(name, StringComparison.OrdinalIgnoreCase))))
+                device.Name))
             .GroupBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToArray();
