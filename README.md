@@ -70,7 +70,7 @@ Use **Update app** to download the MSI from the latest GitHub release. The insta
 
 `.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores dependencies, builds Release|x64, verifies the native payload, builds the WiX MSI, validates `NexusVirtualCamera-Setup.msi`, and uploads the release artifact and build logs. MSI versions advance with release tags so WiX `MajorUpgrade` can replace the previous installation.
 
-The current published release is [v0.1.2](https://github.com/nemo-01658/NexusVirtualCamera/releases/tag/v0.1.2). Download the installer from [NexusVirtualCamera-Setup.msi](https://github.com/nemo-01658/NexusVirtualCamera/releases/download/v0.1.2/NexusVirtualCamera-Setup.msi).
+The current published release is [v0.1.3](https://github.com/nemo-01658/NexusVirtualCamera/releases/tag/v0.1.3). Download the installer from [NexusVirtualCamera-Setup.msi](https://github.com/nemo-01658/NexusVirtualCamera/releases/download/v0.1.3/NexusVirtualCamera-Setup.msi).
 
 ## Validation status
 
