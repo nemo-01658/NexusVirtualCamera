@@ -141,9 +141,9 @@ jobs:
       - name: Build WiX MSI
         shell: pwsh
         run: |
-          # The existing v0.1.1 MSI used 1.0.4.0. Keep MSI versions monotonic so
+          # The published v0.1.4 MSI is 1.0.5.0. Keep MSI versions monotonic so
           # WiX MajorUpgrade replaces the installed product instead of duplicating it.
-          $installerVersion = '1.0.5.0'
+          $installerVersion = '1.0.8.0'
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+)\.(\d+)\.(\d+)$') {
             $installerVersion = "1.0.$([int]$matches[3] + 3).0"
           }

@@ -2,7 +2,11 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -16,6 +20,8 @@ public partial class MainWindow : Window
 {
     private static readonly HttpClient UpdateClient = new() { Timeout = TimeSpan.FromMinutes(5) };
     private const string LatestInstallerUrl = "https://github.com/nemo-01658/NexusVirtualCamera/releases/latest/download/NexusVirtualCamera-Setup.msi";
+    private const string CameraGlyph = "\uE722";
+    private const string VideoGlyph = "\uE714";
     private readonly CameraDiscoveryService _discovery = new();
     private readonly CameraPreviewService _preview = new();
     private readonly SceneStore _sceneStore = new();
@@ -28,11 +34,22 @@ public partial class MainWindow : Window
     private bool _suppressSelectionChange;
     private bool _suppressSourceTypeChange;
     private bool _suppressSceneAudioChange;
+    private bool _suppressSceneSelection;
     private string? _selectedCameraId;
     private readonly object _previewFrameLock = new();
     private BitmapSource? _latestPreviewFrame;
     private bool _previewUpdateQueued;
     private NexusConnectionState _state = NexusConnectionState.Idle;
+    private bool _previewBusy;
+    private bool _videoReady;
+    private (int Width, int Height) _lastFrameSize;
+    private CameraSceneModel? _renamingScene;
+    private bool _isPreviewFullscreen;
+    private WindowState _restoreWindowState;
+    private WindowStyle _restoreWindowStyle;
+    private ResizeMode _restoreResizeMode;
+    private GridLength _restoreDockRowHeight;
+    private double _restoreDockRowMinHeight;
 
     public ObservableCollection<CameraDeviceModel> Cameras { get; } = new();
     public ObservableCollection<CameraFormatModel> Resolutions { get; } = new();
@@ -42,17 +59,25 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        InputCameraCombo.ItemsSource = Cameras;
+        CameraList.ItemsSource = Cameras;
         ResolutionCombo.ItemsSource = Resolutions;
         FpsCombo.ItemsSource = FrameRates;
-        SceneCombo.ItemsSource = Scenes;
+        SceneList.ItemsSource = Scenes;
+        Cameras.CollectionChanged += (_, _) => UpdateCameraEmptyState();
+        Scenes.CollectionChanged += (_, _) => SceneCountText.Text = Scenes.Count.ToString();
+
+        var versionText = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+        AppVersionText.Text = $"Nexus Virtual Camera {versionText}";
+        StatusVersionText.Text = $"v{versionText}";
 
         foreach (var scene in _sceneStore.Load())
             Scenes.Add(scene);
         if (Scenes.Count == 0)
             Scenes.Add(new CameraSceneModel { Name = "Default scene" });
-        SceneCombo.SelectedIndex = 0;
+        SceneCountText.Text = Scenes.Count.ToString();
+        SceneList.SelectedIndex = 0;
         UpdateSceneControls();
+        UpdateCameraEmptyState();
 
         _preview.FrameReady += Preview_FrameReady;
         _preview.PreviewFailed += Preview_PreviewFailed;
@@ -60,6 +85,8 @@ public partial class MainWindow : Window
         _reconnectTimer.Tick += ReconnectTimer_Tick;
         Loaded += MainWindow_Loaded;
     }
+
+    private bool IsVideoSceneActive => SceneList.SelectedItem is CameraSceneModel { SourceType: "Video" };
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -71,8 +98,8 @@ public partial class MainWindow : Window
         SetState(NexusConnectionState.Discovering, "Discovering camera devices...");
         try
         {
-            var previousId = _selectedCameraId ?? (InputCameraCombo.SelectedItem as CameraDeviceModel)?.Id;
-            if (SceneCombo.SelectedItem is CameraSceneModel activeScene && activeScene.SourceType == "Camera" && !string.IsNullOrWhiteSpace(activeScene.CameraId))
+            var previousId = _selectedCameraId ?? (CameraList.SelectedItem as CameraDeviceModel)?.Id;
+            if (SceneList.SelectedItem is CameraSceneModel activeScene && activeScene.SourceType == "Camera" && !string.IsNullOrWhiteSpace(activeScene.CameraId))
                 previousId = activeScene.CameraId;
             var devices = await _discovery.FindCameraDevicesAsync(_lifetime.Token);
             Cameras.Clear();
@@ -81,12 +108,15 @@ public partial class MainWindow : Window
 
             if (Cameras.Count == 0)
             {
-                InputCameraCombo.SelectedItem = null;
+                CameraList.SelectedItem = null;
                 SetState(
                     _outputRequested ? NexusConnectionState.ReconnectPending : NexusConnectionState.Idle,
                         _outputRequested ? "Waiting for the selected camera to return..." : "No camera devices are available.");
-                PreviewTitle.Text = "Select a camera";
-                PreviewSubtitle.Text = "Connect a camera, then refresh devices";
+                if (!IsVideoSceneActive)
+                {
+                    PreviewTitle.Text = "No camera found";
+                    PreviewSubtitle.Text = "Connect a camera, then press Refresh in the Sources panel";
+                }
                 return;
             }
 
@@ -94,7 +124,7 @@ public partial class MainWindow : Window
             if (_outputRequested && restoredCamera is null)
             {
                 _suppressSelectionChange = true;
-                try { InputCameraCombo.SelectedItem = null; }
+                try { CameraList.SelectedItem = null; }
                 finally { _suppressSelectionChange = false; }
 
                 SetState(NexusConnectionState.ReconnectPending, "Waiting for the selected camera to return...");
@@ -103,7 +133,7 @@ public partial class MainWindow : Window
 
             restoredCamera ??= Cameras[0];
             _suppressSelectionChange = true;
-            try { InputCameraCombo.SelectedItem = restoredCamera; }
+            try { CameraList.SelectedItem = restoredCamera; }
             finally { _suppressSelectionChange = false; }
             _selectedCameraId = restoredCamera.Id;
             AssignCameraToActiveScene(restoredCamera, persist: false);
@@ -120,9 +150,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void InputCameraCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private async void CameraList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (_suppressSelectionChange || InputCameraCombo.SelectedItem is not CameraDeviceModel camera)
+        if (_suppressSelectionChange || CameraList.SelectedItem is not CameraDeviceModel camera)
             return;
 
         await InitializeCameraAsync(camera);
@@ -131,10 +161,12 @@ public partial class MainWindow : Window
 
     private async Task<bool> InitializeCameraAsync(CameraDeviceModel camera)
     {
+        SetPreviewBusy(true);
         try
         {
             var previousCameraId = _selectedCameraId;
             _selectedCameraId = camera.Id;
+            SettingsCameraText.Text = camera.DisplayName;
             await _preview.StartAsync(camera.Id, _lifetime.Token);
             var formats = await _preview.GetFormatsAsync(camera.Id, _lifetime.Token);
             Resolutions.Clear();
@@ -150,8 +182,12 @@ public partial class MainWindow : Window
 
             ResolutionCombo.SelectedItem = Resolutions.LastOrDefault();
             FpsCombo.SelectedItem = FrameRates.FirstOrDefault(rate => rate.StartsWith("30", StringComparison.Ordinal)) ?? FrameRates.FirstOrDefault();
-            PreviewTitle.Text = camera.DisplayName;
-            PreviewSubtitle.Text = "Live input preview";
+            if (!IsVideoSceneActive)
+            {
+                PreviewTitle.Text = camera.DisplayName;
+                PreviewSubtitle.Text = "Waiting for camera frames...";
+                PreviewSourceText.Text = camera.DisplayName;
+            }
             SetState(_nativeCamera is null ? NexusConnectionState.InputReady : NexusConnectionState.Running, "Camera input preview is live.");
             AppendDiagnostic($"Selected {camera.DisplayName} ({camera.Id}). Formats: {formats.Count}.");
 
@@ -168,6 +204,10 @@ public partial class MainWindow : Window
         {
             SetState(NexusConnectionState.Faulted, $"Preview initialization failed: {ex.Message}");
             return false;
+        }
+        finally
+        {
+            SetPreviewBusy(false);
         }
     }
 
@@ -192,8 +232,19 @@ public partial class MainWindow : Window
                 _previewUpdateQueued = false;
             }
 
-            if (nextFrame is not null)
-                PreviewImage.Source = nextFrame;
+            if (nextFrame is null)
+                return;
+
+            PreviewImage.Source = nextFrame;
+            var size = (nextFrame.PixelWidth, nextFrame.PixelHeight);
+            if (size != _lastFrameSize)
+            {
+                _lastFrameSize = size;
+                if (!IsVideoSceneActive)
+                    ShowPreviewInfo($"{size.PixelWidth} × {size.PixelHeight}");
+            }
+            if (PreviewPlaceholder.Visibility == Visibility.Visible)
+                UpdatePreviewPlaceholder();
         }));
     }
 
@@ -212,11 +263,12 @@ public partial class MainWindow : Window
         await RefreshCamerasAsync();
     }
 
-    private async void SceneCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private async void SceneList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (_suppressSceneSelection || SceneList.SelectedItem is not CameraSceneModel scene)
             return;
 
+        HideSceneEditors();
         UpdateSceneControls();
         if (scene.SourceType == "Video")
         {
@@ -225,9 +277,10 @@ public partial class MainWindow : Window
             return;
         }
 
+        ShowCameraPreview();
         if (string.IsNullOrWhiteSpace(scene.CameraId))
         {
-            SceneSourceText.Text = "No camera source assigned. Select a camera, then choose Save source.";
+            SceneSourceText.Text = "No camera source assigned. Select a camera, then choose Save to scene.";
             return;
         }
 
@@ -240,33 +293,30 @@ public partial class MainWindow : Window
         }
 
         _suppressSelectionChange = true;
-        try { InputCameraCombo.SelectedItem = camera; }
+        try { CameraList.SelectedItem = camera; }
         finally { _suppressSelectionChange = false; }
         await InitializeCameraAsync(camera);
         AppendDiagnostic($"Switched to scene '{scene.Name}' using {camera.DisplayName}.");
     }
 
-    private void SourceTypeCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void SourceTypeRadio_Checked(object sender, RoutedEventArgs e)
     {
-        if (_suppressSourceTypeChange || SceneCombo.SelectedItem is not CameraSceneModel scene || SourceTypeCombo.SelectedItem is not System.Windows.Controls.ComboBoxItem item)
+        if (_suppressSourceTypeChange || SceneList?.SelectedItem is not CameraSceneModel scene || sender is not System.Windows.Controls.RadioButton radio)
             return;
 
-        scene.SourceType = item.Tag?.ToString() == "Video" ? "Video" : "Camera";
+        scene.SourceType = radio.Tag?.ToString() == "Video" ? "Video" : "Camera";
         UpdateSceneControls();
         SaveScenes();
+        RefreshSceneList();
         if (scene.SourceType == "Video")
             ApplyVideoScene(scene);
         else
-        {
-            VideoPreview.Stop();
-            VideoPreview.Visibility = Visibility.Collapsed;
-            PreviewImage.Visibility = Visibility.Visible;
-        }
+            ShowCameraPreview();
     }
 
     private void BrowseVideoButton_Click(object sender, RoutedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (SceneList.SelectedItem is not CameraSceneModel scene)
             return;
 
         var dialog = new OpenFileDialog
@@ -275,36 +325,84 @@ public partial class MainWindow : Window
             Filter = "Video files|*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm|All files|*.*",
             CheckFileExists = true
         };
-        if (dialog.ShowDialog() != true)
+        var currentFolder = Path.GetDirectoryName(scene.VideoFilePath);
+        dialog.InitialDirectory = !string.IsNullOrWhiteSpace(currentFolder) && Directory.Exists(currentFolder)
+            ? currentFolder
+            : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        if (dialog.ShowDialog(this) != true)
             return;
 
         scene.SourceType = "Video";
         scene.VideoFilePath = dialog.FileName;
         SaveScenes();
         UpdateSceneControls();
+        RefreshSceneList();
         ApplyVideoScene(scene);
         AppendDiagnostic($"Added video source '{Path.GetFileName(dialog.FileName)}' to scene '{scene.Name}'.");
     }
 
+    private void RemoveVideoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (SceneList.SelectedItem is not CameraSceneModel scene || string.IsNullOrWhiteSpace(scene.VideoFilePath))
+            return;
+
+        var removed = Path.GetFileName(scene.VideoFilePath);
+        scene.VideoFilePath = null;
+        SaveScenes();
+        UpdateSceneControls();
+        ApplyVideoScene(scene);
+        AppendDiagnostic($"Removed video source '{removed}' from scene '{scene.Name}'.");
+    }
+
     private void ApplyVideoScene(CameraSceneModel scene)
     {
-        VideoFileText.Text = string.IsNullOrWhiteSpace(scene.VideoFilePath) ? "No video selected" : Path.GetFileName(scene.VideoFilePath);
+        _videoReady = false;
         PreviewImage.Visibility = Visibility.Collapsed;
         VideoPreview.Visibility = Visibility.Visible;
         VideoPreview.Volume = scene.IsMuted ? 0 : scene.AudioVolume;
+        PreviewIcon.Text = VideoGlyph;
+        PreviewInfoChip.Visibility = Visibility.Collapsed;
+        PreviewErrorText.Visibility = Visibility.Collapsed;
         if (File.Exists(scene.VideoFilePath))
         {
+            VideoPreview.Source = null;
             VideoPreview.Source = new Uri(scene.VideoFilePath, UriKind.Absolute);
             VideoPreview.Play();
             PreviewTitle.Text = scene.Name;
-            PreviewSubtitle.Text = "Video source preview";
+            PreviewSubtitle.Text = "Loading video source...";
+            PreviewSourceText.Text = Path.GetFileName(scene.VideoFilePath);
+            SetPreviewBusy(true);
         }
         else
         {
             VideoPreview.Stop();
-            PreviewTitle.Text = "Select a video";
-            PreviewSubtitle.Text = "Choose a video file for this scene";
+            VideoPreview.Source = null;
+            SetPreviewBusy(false);
+            var missing = !string.IsNullOrWhiteSpace(scene.VideoFilePath);
+            PreviewTitle.Text = missing ? "Video file not found" : "Add a video source";
+            PreviewSubtitle.Text = missing ? "Replace or remove the missing file in the Sources panel" : "Choose Add Video Source in the Sources panel";
+            PreviewSourceText.Text = missing ? Path.GetFileName(scene.VideoFilePath)! : "No video selected";
         }
+        UpdateVideoCard(scene);
+        UpdatePreviewPlaceholder();
+    }
+
+    private void ShowCameraPreview()
+    {
+        _videoReady = false;
+        VideoPreview.Stop();
+        VideoPreview.Visibility = Visibility.Collapsed;
+        PreviewImage.Visibility = Visibility.Visible;
+        PreviewIcon.Text = CameraGlyph;
+        var camera = CameraList.SelectedItem as CameraDeviceModel;
+        PreviewSourceText.Text = camera?.DisplayName ?? "No camera";
+        PreviewTitle.Text = camera?.DisplayName ?? "Select a camera";
+        PreviewSubtitle.Text = camera is null ? "Select a camera device in the Sources panel" : "Waiting for camera frames...";
+        if (_lastFrameSize.Width > 0 && PreviewImage.Source is not null)
+            ShowPreviewInfo($"{_lastFrameSize.Width} × {_lastFrameSize.Height}");
+        else
+            PreviewInfoChip.Visibility = Visibility.Collapsed;
+        UpdatePreviewPlaceholder();
     }
 
     private void VideoPreview_MediaEnded(object sender, RoutedEventArgs e)
@@ -313,58 +411,200 @@ public partial class MainWindow : Window
         VideoPreview.Play();
     }
 
+    private void VideoPreview_MediaOpened(object sender, RoutedEventArgs e)
+    {
+        _videoReady = true;
+        SetPreviewBusy(false);
+        if (VideoPreview.NaturalVideoWidth > 0)
+            ShowPreviewInfo($"{VideoPreview.NaturalVideoWidth} × {VideoPreview.NaturalVideoHeight}");
+        if (SceneList.SelectedItem is CameraSceneModel scene)
+            UpdateVideoCard(scene);
+        UpdatePreviewPlaceholder();
+    }
+
+    private void VideoPreview_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        _videoReady = false;
+        SetPreviewBusy(false);
+        PreviewTitle.Text = "Video could not be played";
+        PreviewSubtitle.Text = "Check that Windows has a codec for this file, or choose another video.";
+        PreviewErrorText.Text = e.ErrorException?.Message ?? "Unknown media error.";
+        PreviewErrorText.Visibility = Visibility.Visible;
+        if (SceneList.SelectedItem is CameraSceneModel scene)
+            UpdateVideoCard(scene, failed: true);
+        AppendDiagnostic($"Video preview failed: {e.ErrorException?.Message}");
+        UpdatePreviewPlaceholder();
+    }
+
     private void SceneVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_suppressSceneAudioChange || SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (_suppressSceneAudioChange || SceneList.SelectedItem is not CameraSceneModel scene)
             return;
 
         scene.AudioVolume = e.NewValue;
         VideoPreview.Volume = scene.IsMuted ? 0 : scene.AudioVolume;
+        UpdateAudioStatus(scene);
         SaveScenes();
     }
 
-    private void SceneMuteCheckBox_Click(object sender, RoutedEventArgs e)
+    private void SceneMuteToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (SceneList.SelectedItem is not CameraSceneModel scene)
             return;
 
-        scene.IsMuted = SceneMuteCheckBox.IsChecked == true;
+        scene.IsMuted = SceneMuteToggle.IsChecked == true;
         VideoPreview.Volume = scene.IsMuted ? 0 : scene.AudioVolume;
+        UpdateAudioStatus(scene);
         SaveScenes();
     }
 
     private void AddSceneButton_Click(object sender, RoutedEventArgs e)
     {
-        var name = NewSceneNameText.Text.Trim();
-        if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "New scene name", StringComparison.OrdinalIgnoreCase))
+        _renamingScene = null;
+        var index = Scenes.Count + 1;
+        while (Scenes.Any(scene => string.Equals(scene.Name, $"Scene {index}", StringComparison.OrdinalIgnoreCase)))
+            index++;
+        ShowSceneEditor("New scene name", $"Scene {index}");
+    }
+
+    private void RenameSceneButton_Click(object sender, RoutedEventArgs e) => BeginRenameScene();
+
+    private void BeginRenameScene()
+    {
+        if (SceneList.SelectedItem is not CameraSceneModel scene)
+            return;
+
+        _renamingScene = scene;
+        ShowSceneEditor("Rename scene", scene.Name);
+    }
+
+    private void ShowSceneEditor(string label, string text)
+    {
+        SceneDeleteConfirm.Visibility = Visibility.Collapsed;
+        SceneEditorLabel.Text = label;
+        SceneEditorLabel.Foreground = (Brush)FindResource("TextSecondary");
+        NewSceneNameText.Text = text;
+        SceneEditor.Visibility = Visibility.Visible;
+        NewSceneNameText.Focus();
+        NewSceneNameText.SelectAll();
+    }
+
+    private void HideSceneEditors()
+    {
+        var editorHadFocus = SceneEditor.IsKeyboardFocusWithin || SceneDeleteConfirm.IsKeyboardFocusWithin;
+        SceneEditor.Visibility = Visibility.Collapsed;
+        SceneDeleteConfirm.Visibility = Visibility.Collapsed;
+        _renamingScene = null;
+        if (editorHadFocus)
+            FocusSelectedScene();
+    }
+
+    private void FocusSelectedScene()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
+            if (SceneList.SelectedItem is not null && SceneList.ItemContainerGenerator.ContainerFromItem(SceneList.SelectedItem) is UIElement item)
+                item.Focus();
+            else
+                SceneList.Focus();
+        }));
+    }
+
+    private void SceneEditorConfirm_Click(object sender, RoutedEventArgs e) => CommitSceneEditor();
+
+    private void SceneEditorCancel_Click(object sender, RoutedEventArgs e) => HideSceneEditors();
+
+    private void NewSceneNameText_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            CommitSceneEditor();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            HideSceneEditors();
+            e.Handled = true;
+        }
+    }
+
+    private void CommitSceneEditor()
+    {
+        var name = NewSceneNameText.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ShowSceneEditorError("Enter a scene name.");
             AppendDiagnostic("Enter a name before adding a scene.");
             return;
         }
 
-        if (Scenes.Any(scene => string.Equals(scene.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (Scenes.Any(scene => !ReferenceEquals(scene, _renamingScene) && string.Equals(scene.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
+            ShowSceneEditorError($"A scene named '{name}' already exists.");
             AppendDiagnostic($"A scene named '{name}' already exists.");
             return;
         }
 
+        if (_renamingScene is { } renaming)
+        {
+            var previousName = renaming.Name;
+            renaming.Name = name;
+            HideSceneEditors();
+            SaveScenes();
+            RefreshSceneList();
+            UpdateSceneControls();
+            AppendDiagnostic($"Renamed scene '{previousName}' to '{name}'.");
+            return;
+        }
+
         var scene = new CameraSceneModel { Name = name };
-        if (InputCameraCombo.SelectedItem is CameraDeviceModel camera)
+        if (CameraList.SelectedItem is CameraDeviceModel camera)
         {
             scene.CameraId = camera.Id;
             scene.CameraDisplayName = camera.DisplayName;
         }
+        HideSceneEditors();
         Scenes.Add(scene);
-        SceneCombo.SelectedItem = scene;
+        SceneList.SelectedItem = scene;
+        SceneList.ScrollIntoView(scene);
+        FocusSelectedScene();
         NewSceneNameText.Clear();
         SaveScenes();
         UpdateSceneControls();
         AppendDiagnostic($"Created scene '{scene.Name}'.");
     }
 
+    private void ShowSceneEditorError(string message)
+    {
+        SceneEditorLabel.Text = message;
+        SceneEditorLabel.Foreground = (Brush)FindResource("DangerBrush");
+        NewSceneNameText.Focus();
+        NewSceneNameText.SelectAll();
+    }
+
+    private void SceneList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (System.Windows.Controls.ItemsControl.ContainerFromElement(SceneList, e.OriginalSource as DependencyObject) is System.Windows.Controls.ListBoxItem)
+            BeginRenameScene();
+    }
+
+    private void SceneList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F2)
+        {
+            BeginRenameScene();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete)
+        {
+            DeleteSceneButton_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
     private void SaveSceneButton_Click(object sender, RoutedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene || InputCameraCombo.SelectedItem is not CameraDeviceModel camera)
+        if (SceneList.SelectedItem is not CameraSceneModel scene || CameraList.SelectedItem is not CameraDeviceModel camera)
             return;
 
         AssignCameraToActiveScene(camera, persist: true);
@@ -373,12 +613,26 @@ public partial class MainWindow : Window
 
     private void DeleteSceneButton_Click(object sender, RoutedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene || Scenes.Count <= 1)
+        if (SceneList.SelectedItem is not CameraSceneModel scene || Scenes.Count <= 1)
             return;
 
-        var index = SceneCombo.SelectedIndex;
+        SceneEditor.Visibility = Visibility.Collapsed;
+        SceneDeleteText.Text = $"Delete scene '{scene.Name}'?";
+        SceneDeleteConfirm.Visibility = Visibility.Visible;
+        SceneDeleteConfirmButton.Focus();
+    }
+
+    private void SceneDeleteCancel_Click(object sender, RoutedEventArgs e) => HideSceneEditors();
+
+    private void SceneDeleteConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        HideSceneEditors();
+        if (SceneList.SelectedItem is not CameraSceneModel scene || Scenes.Count <= 1)
+            return;
+
+        var index = SceneList.SelectedIndex;
         Scenes.Remove(scene);
-        SceneCombo.SelectedIndex = Math.Clamp(index, 0, Scenes.Count - 1);
+        SceneList.SelectedIndex = Math.Clamp(index, 0, Scenes.Count - 1);
         SaveScenes();
         UpdateSceneControls();
         AppendDiagnostic($"Deleted scene '{scene.Name}'.");
@@ -386,7 +640,7 @@ public partial class MainWindow : Window
 
     private void AssignCameraToActiveScene(CameraDeviceModel camera, bool persist)
     {
-        if (SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (SceneList.SelectedItem is not CameraSceneModel scene)
             return;
 
         scene.CameraId = camera.Id;
@@ -399,22 +653,27 @@ public partial class MainWindow : Window
 
     private void UpdateSceneControls()
     {
-        var hasScene = SceneCombo.SelectedItem is CameraSceneModel;
-        SaveSceneButton.IsEnabled = hasScene && InputCameraCombo.SelectedItem is CameraDeviceModel;
+        var hasScene = SceneList.SelectedItem is CameraSceneModel;
+        SaveSceneButton.IsEnabled = hasScene && CameraList.SelectedItem is CameraDeviceModel;
         DeleteSceneButton.IsEnabled = hasScene && Scenes.Count > 1;
-        if (SceneCombo.SelectedItem is CameraSceneModel scene)
+        RenameSceneButton.IsEnabled = hasScene;
+        if (SceneList.SelectedItem is CameraSceneModel scene)
         {
+            var isVideo = scene.SourceType == "Video";
             SceneSourceText.Text = string.IsNullOrWhiteSpace(scene.CameraDisplayName) ? "No camera source assigned" : $"Source: {scene.CameraDisplayName}";
+            SourceSceneText.Text = scene.Name;
             _suppressSourceTypeChange = true;
             _suppressSceneAudioChange = true;
             try
             {
-                SourceTypeCombo.SelectedValue = scene.SourceType;
-                SourceTypeCombo.SelectedIndex = scene.SourceType == "Video" ? 1 : 0;
-                VideoSourcePanel.Visibility = scene.SourceType == "Video" ? Visibility.Visible : Visibility.Collapsed;
-                VideoFileText.Text = string.IsNullOrWhiteSpace(scene.VideoFilePath) ? "No video selected" : Path.GetFileName(scene.VideoFilePath);
+                CameraSourceRadio.IsChecked = !isVideo;
+                VideoSourceRadio.IsChecked = isVideo;
+                VideoSourcePanel.Visibility = isVideo ? Visibility.Visible : Visibility.Collapsed;
+                CameraSourcePanel.Visibility = isVideo ? Visibility.Collapsed : Visibility.Visible;
+                UpdateVideoCard(scene);
                 SceneVolumeSlider.Value = Math.Clamp(scene.AudioVolume, 0, 1);
-                SceneMuteCheckBox.IsChecked = scene.IsMuted;
+                SceneMuteToggle.IsChecked = scene.IsMuted;
+                UpdateAudioStatus(scene);
             }
             finally
             {
@@ -422,6 +681,66 @@ public partial class MainWindow : Window
                 _suppressSceneAudioChange = false;
             }
         }
+    }
+
+    private void UpdateVideoCard(CameraSceneModel scene, bool failed = false)
+    {
+        var hasPath = !string.IsNullOrWhiteSpace(scene.VideoFilePath);
+        AddVideoButton.Visibility = hasPath ? Visibility.Collapsed : Visibility.Visible;
+        VideoFileCard.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
+        VideoFileText.Text = hasPath ? Path.GetFileName(scene.VideoFilePath)! : "No video selected";
+        VideoPathText.Text = hasPath ? scene.VideoFilePath! : string.Empty;
+        if (!hasPath)
+            return;
+
+        var (status, brush) = !File.Exists(scene.VideoFilePath) ? ("File not found", "DangerBrush")
+            : failed ? ("Could not be played", "DangerBrush")
+            : _videoReady && IsVideoSceneActive ? ("Playing in preview", "SuccessBrush")
+            : ("Ready", "TextMuted");
+        VideoStatusText.Text = status;
+        VideoStatusDot.Fill = (Brush)FindResource(brush);
+    }
+
+    private void UpdateAudioStatus(CameraSceneModel scene)
+    {
+        var volume = Math.Clamp(scene.AudioVolume, 0, 1);
+        AudioLevelText.Text = $"{volume * 100:0}%";
+        if (scene.IsMuted)
+        {
+            AudioStatusText.Text = "Muted";
+            AudioStatusDot.Fill = (Brush)FindResource("DangerBrush");
+        }
+        else if (volume <= 0)
+        {
+            AudioStatusText.Text = "Volume at 0%";
+            AudioStatusDot.Fill = (Brush)FindResource("WarningBrush");
+        }
+        else
+        {
+            AudioStatusText.Text = $"Audio on · {20 * Math.Log10(volume):0.0} dB";
+            AudioStatusDot.Fill = (Brush)FindResource("SuccessBrush");
+        }
+    }
+
+    private void RefreshSceneList()
+    {
+        var selected = SceneList.SelectedItem;
+        _suppressSceneSelection = true;
+        try
+        {
+            SceneList.Items.Refresh();
+            if (!ReferenceEquals(SceneList.SelectedItem, selected))
+                SceneList.SelectedItem = selected;
+        }
+        finally
+        {
+            _suppressSceneSelection = false;
+        }
+    }
+
+    private void UpdateCameraEmptyState()
+    {
+        CameraEmptyState.Visibility = Cameras.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SaveScenes()
@@ -438,13 +757,13 @@ public partial class MainWindow : Window
 
     private async void StartButton_Click(object sender, RoutedEventArgs e)
     {
-        if (SceneCombo.SelectedItem is CameraSceneModel { SourceType: "Video" })
+        if (SceneList.SelectedItem is CameraSceneModel { SourceType: "Video" })
         {
             SetState(NexusConnectionState.Faulted, "Video-file scenes require the media output pipeline and cannot start the camera bridge yet.");
             return;
         }
 
-        if (InputCameraCombo.SelectedItem is not CameraDeviceModel camera)
+        if (CameraList.SelectedItem is not CameraDeviceModel camera)
         {
             SetState(NexusConnectionState.Faulted, "Select a camera first.");
             return;
@@ -499,9 +818,15 @@ public partial class MainWindow : Window
         await StopOutputAsync(userInitiated: true);
     }
 
+    private void SetUpdateEnabled(bool enabled)
+    {
+        UpdateButton.IsEnabled = enabled;
+        TopUpdateButton.IsEnabled = enabled;
+    }
+
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {
-        UpdateButton.IsEnabled = false;
+        SetUpdateEnabled(false);
         SetState(NexusConnectionState.Stopping, "Downloading the latest Nexus update...");
         var installerPath = Path.Combine(Path.GetTempPath(), $"NexusVirtualCamera-Setup-{Guid.NewGuid():N}.msi");
         try
@@ -518,7 +843,7 @@ public partial class MainWindow : Window
             if (installedVersion is not null && downloadedVersion is not null && downloadedVersion <= installedVersion)
             {
                 File.Delete(installerPath);
-                UpdateButton.IsEnabled = true;
+                SetUpdateEnabled(true);
                 SetState(NexusConnectionState.Idle, $"Latest version {installedVersion} is already installed.");
                 AppendDiagnostic($"Update skipped because downloaded MSI version {downloadedVersion} is not newer than {installedVersion}.");
                 return;
@@ -553,7 +878,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             try { File.Delete(installerPath); } catch { }
-            UpdateButton.IsEnabled = true;
+            SetUpdateEnabled(true);
             SetState(NexusConnectionState.Faulted, $"Update failed: {ex.Message}");
         }
     }
@@ -610,6 +935,13 @@ public partial class MainWindow : Window
             StartButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             PreviewImage.Source = null;
+            _lastFrameSize = default;
+            if (!IsVideoSceneActive)
+            {
+                PreviewInfoChip.Visibility = Visibility.Collapsed;
+                PreviewSubtitle.Text = "Camera preview stopped. Select the camera or press Refresh to resume.";
+            }
+            UpdatePreviewPlaceholder();
             if (userInitiated)
                 SetState(NexusConnectionState.Idle, "Nexus Virtual Camera stopped.");
         }
@@ -675,6 +1007,7 @@ public partial class MainWindow : Window
         if (ResolutionCombo.SelectedItem is CameraFormatModel resolution && FpsCombo.SelectedItem is string fps)
         {
             FormatHint.Text = $"Input capability: {resolution.DisplayName} at {fps}. Preview settings are informational; native output is negotiated by the selected camera and the Windows client.";
+            StatusFormatText.Text = $"{resolution.DisplayName} · {fps}";
         }
     }
 
@@ -689,13 +1022,204 @@ public partial class MainWindow : Window
             NexusConnectionState.ReconnectPending or NexusConnectionState.Starting or NexusConnectionState.Stopping => (Brush)FindResource("WarningBrush"),
             _ => (Brush)FindResource("TextSecondary")
         };
+        UpdateStateIndicators(state, message);
         AppendDiagnostic(message);
+    }
+
+    private void UpdateStateIndicators(NexusConnectionState state, string message)
+    {
+        var live = _nativeCamera is not null;
+        var (pillText, pillBrush) = state switch
+        {
+            NexusConnectionState.Starting => ("STARTING", "WarningBrush"),
+            NexusConnectionState.ReconnectPending when _outputRequested => ("RECONNECTING", "WarningBrush"),
+            _ when live => ("VIRTUAL CAM LIVE", "DangerBrush"),
+            _ => ("VIRTUAL CAM OFF", "TextMuted")
+        };
+        OutputPillText.Text = pillText;
+        OutputPillText.Foreground = (Brush)FindResource(live ? "TextPrimary" : "TextSecondary");
+        OutputPillDot.Fill = (Brush)FindResource(pillBrush);
+        PreviewLiveText.Text = live ? "LIVE" : "PREVIEW";
+        PreviewLiveText.Foreground = (Brush)FindResource(live ? "TextPrimary" : "TextSecondary");
+        PreviewLiveDot.Fill = (Brush)FindResource(live ? "DangerBrush" : "TextMuted");
+
+        var faulted = state == NexusConnectionState.Faulted;
+        PreviewErrorText.Text = faulted ? message : string.Empty;
+        PreviewErrorText.Visibility = faulted ? Visibility.Visible : Visibility.Collapsed;
+        PreviewIcon.Foreground = (Brush)FindResource(faulted ? "DangerBrush" : "TextSecondary");
+        UpdateSpinner();
+    }
+
+    private void SetPreviewBusy(bool busy)
+    {
+        _previewBusy = busy;
+        UpdateSpinner();
+    }
+
+    private void UpdateSpinner()
+    {
+        var busy = _previewBusy || _state is NexusConnectionState.Discovering or NexusConnectionState.Starting;
+        PreviewSpinner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowPreviewInfo(string text)
+    {
+        PreviewInfoText.Text = text;
+        PreviewInfoChip.Visibility = Visibility.Visible;
+    }
+
+    private void UpdatePreviewPlaceholder()
+    {
+        var showingVideo = VideoPreview.Visibility == Visibility.Visible && _videoReady;
+        var showingCamera = PreviewImage.Visibility == Visibility.Visible && PreviewImage.Source is not null;
+        PreviewPlaceholder.Visibility = showingVideo || showingCamera ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AppendDiagnostic(string message)
     {
         DiagnosticsText.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
         DiagnosticsText.ScrollToEnd();
+    }
+
+    private void DiagnosticsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        DiagnosticsPanel.Visibility = DiagnosticsToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (DiagnosticsPanel.Visibility == Visibility.Visible)
+            DiagnosticsText.ScrollToEnd();
+    }
+
+    private void CloseDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        DiagnosticsToggle.IsChecked = false;
+        DiagnosticsPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(DiagnosticsText.Text);
+        }
+        catch (Exception ex)
+        {
+            AppendDiagnostic($"Could not copy diagnostics: {ex.Message}");
+        }
+    }
+
+    private void ClearDiagnostics_Click(object sender, RoutedEventArgs e) => DiagnosticsText.Clear();
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void OpenSettings()
+    {
+        SettingsOverlay.Visibility = Visibility.Visible;
+        if (SettingsTabs.SelectedItem is System.Windows.Controls.TabItem tab)
+            tab.Focus();
+    }
+
+    private void CloseSettings() => SettingsOverlay.Visibility = Visibility.Collapsed;
+
+    private void CloseSettings_Click(object sender, RoutedEventArgs e) => CloseSettings();
+
+    private void SettingsOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, SettingsOverlay))
+            CloseSettings();
+    }
+
+    private void FullscreenButton_Click(object sender, RoutedEventArgs e) => SetPreviewFullscreen(!_isPreviewFullscreen);
+
+    private void PreviewHost_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            SetPreviewFullscreen(!_isPreviewFullscreen);
+            e.Handled = true;
+        }
+    }
+
+    private void SetPreviewFullscreen(bool fullscreen)
+    {
+        if (fullscreen == _isPreviewFullscreen)
+            return;
+
+        _isPreviewFullscreen = fullscreen;
+        var chrome = fullscreen ? Visibility.Collapsed : Visibility.Visible;
+        TopBar.Visibility = chrome;
+        StatusBar.Visibility = chrome;
+        DockSplitter.Visibility = chrome;
+        DockGrid.Visibility = chrome;
+        DiagnosticsPanel.Visibility = !fullscreen && DiagnosticsToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        StudioGrid.Margin = fullscreen ? new Thickness(0) : new Thickness(8, 8, 8, 0);
+        PreviewHost.CornerRadius = new CornerRadius(fullscreen ? 0 : 8);
+        PreviewHost.BorderThickness = new Thickness(fullscreen ? 0 : 1);
+
+        var dockRow = StudioGrid.RowDefinitions[2];
+        var splitterRow = StudioGrid.RowDefinitions[1];
+        if (fullscreen)
+        {
+            _restoreDockRowHeight = dockRow.Height;
+            _restoreDockRowMinHeight = dockRow.MinHeight;
+            dockRow.MinHeight = 0;
+            dockRow.Height = new GridLength(0);
+            splitterRow.Height = new GridLength(0);
+
+            _restoreWindowState = WindowState;
+            _restoreWindowStyle = WindowStyle;
+            _restoreResizeMode = ResizeMode;
+            if (WindowState == WindowState.Maximized)
+                WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            dockRow.Height = _restoreDockRowHeight;
+            dockRow.MinHeight = _restoreDockRowMinHeight;
+            splitterRow.Height = new GridLength(8);
+
+            WindowStyle = _restoreWindowStyle;
+            ResizeMode = _restoreResizeMode;
+            WindowState = _restoreWindowState;
+        }
+
+        FullscreenButton.Content = fullscreen ? "\uE73F" : "\uE740";
+        FullscreenButton.ToolTip = fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen preview (F11)";
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F11)
+        {
+            SetPreviewFullscreen(!_isPreviewFullscreen);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SettingsOverlay.Visibility == Visibility.Visible)
+        {
+            CloseSettings();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && _isPreviewFullscreen)
+        {
+            SetPreviewFullscreen(false);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            OpenSettings();
+            e.Handled = true;
+        }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    private void Window_SourceInitialized(object? sender, EventArgs e)
+    {
+        const int DwmUseImmersiveDarkMode = 20;
+        var enabled = 1;
+        _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, DwmUseImmersiveDarkMode, ref enabled, sizeof(int));
     }
 
     private async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
