@@ -26,7 +26,6 @@ public partial class MainWindow : Window
     private bool _outputRequested;
     private bool _reconnectInProgress;
     private bool _suppressSelectionChange;
-    private bool _suppressSceneSelection;
     private bool _suppressSourceTypeChange;
     private bool _suppressSceneAudioChange;
     private string? _selectedCameraId;
@@ -215,7 +214,7 @@ public partial class MainWindow : Window
 
     private async void SceneCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (_suppressSceneSelection || SceneCombo.SelectedItem is not CameraSceneModel scene)
+        if (SceneCombo.SelectedItem is not CameraSceneModel scene)
             return;
 
         UpdateSceneControls();
