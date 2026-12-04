@@ -62,8 +62,14 @@ jobs:
             "$native\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.dll",
             "$native\CameraKsPropertyHelper\CameraKsPropertyHelper.dll"
           )
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($dumpbin) -or !(Test-Path $dumpbin)) {
+            throw "Could not locate dumpbin.exe through Visual Studio installation discovery."
+          }
+          Write-Host "Using dependency audit tool: $dumpbin"
           foreach ($binary in $binaries) {
-            $imports = (& dumpbin /DEPENDENTS $binary | Out-String)
+            $imports = (& $dumpbin /DEPENDENTS $binary | Out-String)
             Write-Host $imports
             if ($imports -match 'VCRUNTIME140|MSVCP140|MSVCP_WIN') {
               Write-Host "Dynamic VC runtime dependency found in $binary; app-local redist will be bundled."
