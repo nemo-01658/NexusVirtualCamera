@@ -29,13 +29,6 @@
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="Margin" Value="0,4,0,12" />
-            <Setter Property="ItemTemplate">
-                <Setter.Value>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding DisplayName}" Foreground="#172033" />
-                    </DataTemplate>
-                </Setter.Value>
-            </Setter>
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">

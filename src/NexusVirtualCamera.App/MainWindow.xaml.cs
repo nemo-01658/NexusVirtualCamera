@@ -513,6 +513,18 @@ public partial class MainWindow : Window
             }
 
             AppendDiagnostic($"Downloaded update installer to {installerPath}.");
+            var installedVersion = ReadInstalledMsiVersion();
+            var downloadedVersion = ReadMsiProductVersion(installerPath);
+            if (installedVersion is not null && downloadedVersion is not null && downloadedVersion <= installedVersion)
+            {
+                File.Delete(installerPath);
+                UpdateButton.IsEnabled = true;
+                SetState(NexusConnectionState.Idle, $"Latest version {installedVersion} is already installed.");
+                AppendDiagnostic($"Update skipped because downloaded MSI version {downloadedVersion} is not newer than {installedVersion}.");
+                return;
+            }
+
+            AppendDiagnostic($"Installing MSI version {downloadedVersion?.ToString() ?? "unknown"} over {installedVersion?.ToString() ?? "unknown"}.");
             Process.Start(new ProcessStartInfo
             {
                 FileName = "msiexec.exe",
@@ -543,6 +555,42 @@ public partial class MainWindow : Window
             try { File.Delete(installerPath); } catch { }
             UpdateButton.IsEnabled = true;
             SetState(NexusConnectionState.Faulted, $"Update failed: {ex.Message}");
+        }
+    }
+
+    private static Version? ReadInstalledMsiVersion()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"Software\Nexus\Nexus Virtual Camera");
+            var value = key?.GetValue("InstalledVersion") as string;
+            return Version.TryParse(value, out var version) ? version : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static Version? ReadMsiProductVersion(string path)
+    {
+        try
+        {
+            var installerType = Type.GetTypeFromProgID("WindowsInstaller.Installer");
+            if (installerType is null)
+                return null;
+
+            dynamic installer = Activator.CreateInstance(installerType)!;
+            dynamic database = installer.OpenDatabase(path, 0);
+            dynamic view = database.OpenView("SELECT `Value` FROM `Property` WHERE `Property`='ProductVersion'");
+            view.Execute();
+            dynamic record = view.Fetch();
+            string value = record.StringData[1];
+            return Version.TryParse(value, out var version) ? version : null;
+        }
+        catch
+        {
+            return null;
         }
     }
 

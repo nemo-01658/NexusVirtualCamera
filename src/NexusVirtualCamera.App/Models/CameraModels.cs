@@ -9,6 +9,8 @@ public sealed record CameraFormatModel(uint Width, uint Height, double FramesPer
 {
     public string DisplayName => $"{Width} × {Height}";
     public string FpsDisplayName => $"{FramesPerSecond:0.#} FPS";
+
+    public override string ToString() => DisplayName;
 }
 
 public enum NexusConnectionState
