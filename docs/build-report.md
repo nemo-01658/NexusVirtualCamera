@@ -27,6 +27,8 @@ Run `47325102495` used the VS2022 image and reached the native sources. It expos
 
 Run `47326088979` passed the native source compilation checks for the Nexus components but the complete legacy solution subsequently failed in `VirtualCameraManager_App` because its sample temporary signing certificate is absent. The release workflow now builds only `CameraKsPropertyHelper`, `VirtualCameraMediaSource`, and `VirtualCameraManager_WinRT`, which are the required native DLL projects for Nexus, and skips unrelated sample packaging/MSI projects.
 
+Run `47326678450` successfully completed the focused native build and WPF restore, then failed because the restore did not include the `win-x64` runtime target requested by the build (`NETSDK1047`). The workflow now restores the WPF project with `--runtime win-x64`.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.

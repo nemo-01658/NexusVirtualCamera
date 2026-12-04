@@ -56,7 +56,7 @@ jobs:
 
       - name: Restore WPF project
         shell: pwsh
-        run: dotnet restore src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj -p:Platform=$env:PLATFORM
+        run: dotnet restore src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj -p:Platform=$env:PLATFORM --runtime win-x64
 
       - name: Build WPF application Release x64
         shell: pwsh
