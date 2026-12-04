@@ -54,6 +54,22 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      - name: Audit native runtime dependencies
+        shell: pwsh
+        run: |
+          $native = "$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\x64\Release"
+          $binaries = @(
+            "$native\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.dll",
+            "$native\CameraKsPropertyHelper\CameraKsPropertyHelper.dll"
+          )
+          foreach ($binary in $binaries) {
+            $imports = (& dumpbin /DEPENDENTS $binary | Out-String)
+            Write-Host $imports
+            if ($imports -match 'VCRUNTIME140|MSVCP140|MSVCP_WIN') {
+              throw "Native runtime dependency found in $binary. Build the native project with the static C++ runtime."
+            }
+          }
+
       - name: Restore WPF project
         shell: pwsh
         run: dotnet restore src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj -p:Platform=$env:PLATFORM --runtime win-x64
