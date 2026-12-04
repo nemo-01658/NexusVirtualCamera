@@ -35,6 +35,8 @@ Run `47327603163` successfully completed both native compilation and WPF compila
 
 Run `47328084727` confirmed the corrected runtime directory but showed that the WPF post-build copy target did not place the native DLLs beside the executable in the CLI build. The workflow now copies the two already-verified native DLLs from `src/MicrosoftVirtualCamera/x64/Release` into the WPF runtime directory before checking the payload.
 
+Run `47328592376` showed that direct MSBuild placed `VirtualCameraManager_WinRT.dll` under `src/MicrosoftVirtualCamera/x64/Release/VirtualCameraManager_WinRT`, while `VirtualCameraMediaSource.dll` remained at the release root. The workflow now normalizes the manager DLL into the existing shared native payload directory before verification and WiX packaging.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.
