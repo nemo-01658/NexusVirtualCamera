@@ -669,7 +669,7 @@
                                     </StackPanel>
                                 </Border>
 
-                                <CheckBox x:Name="PreventDistortionCheck" Margin="0,14,0,0" Foreground="{StaticResource TextPrimary}" IsChecked="True"
+                                <CheckBox x:Name="PreventDistortionCheck" Margin="0,14,0,0" Foreground="{StaticResource TextPrimary}"
                                           Content="Maintain source aspect ratios inside bounding boxes (prevent stretching)"
                                           Checked="PreventDistortionCheck_Changed" Unchecked="PreventDistortionCheck_Changed" />
 
@@ -724,7 +724,7 @@
                                             <TextBlock x:Name="AppVersionText" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" />
                                         </StackPanel>
                                         <CheckBox x:Name="AutoCheckUpdatesCheck" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}"
-                                                  Content="Automatically check for updates" IsChecked="True"
+                                                  Content="Automatically check for updates"
                                                   Checked="AutoCheckUpdatesCheck_Changed" Unchecked="AutoCheckUpdatesCheck_Changed" />
                                     </Grid>
                                 </Border>

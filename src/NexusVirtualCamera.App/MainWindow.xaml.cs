@@ -92,9 +92,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
-
         _settings = _sceneStore.LoadSettings();
+
+        InitializeComponent();
 
         CameraList.ItemsSource = Cameras;
         SceneList.ItemsSource = Scenes;
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
         Scenes.CollectionChanged += (_, _) => SceneCountText.Text = Scenes.Count.ToString();
 
         var rawVersion = Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.7";
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.9";
         _installedVersion = AutoUpdaterService.NormalizeVersion(rawVersion);
         AppVersionText.Text = $"Nexus Virtual Camera v{_installedVersion}";
         StatusVersionText.Text = $"v{_installedVersion}";
@@ -1193,7 +1193,7 @@ public partial class MainWindow : Window
 
     private void PreventDistortionCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_suppressOutputSettingChange)
+        if (!IsLoaded || _suppressOutputSettingChange || _settings is null)
             return;
 
         _settings.PreventDistortion = PreventDistortionCheck.IsChecked == true;
@@ -1365,7 +1365,7 @@ public partial class MainWindow : Window
 
     private void SourceTypeRadio_Checked(object sender, RoutedEventArgs e)
     {
-        if (_suppressSourceTypeChange || sender is not RadioButton radio)
+        if (_suppressSourceTypeChange || VideoSourcePanel is null || CameraSourcePanel is null || sender is not RadioButton radio)
             return;
 
         var isVideo = radio.Tag?.ToString() == "Video";
@@ -1375,7 +1375,7 @@ public partial class MainWindow : Window
 
     private void SceneVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_suppressSceneAudioChange || ActiveScene is not { } scene)
+        if (!IsLoaded || _suppressSceneAudioChange || SceneList is null || ActiveScene is not { } scene)
             return;
 
         scene.AudioVolume = e.NewValue;
@@ -1681,7 +1681,7 @@ public partial class MainWindow : Window
 
     private void AutoCheckUpdatesCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_suppressOutputSettingChange)
+        if (!IsLoaded || _suppressOutputSettingChange || _settings is null)
             return;
 
         _settings.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;

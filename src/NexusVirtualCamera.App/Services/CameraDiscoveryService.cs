@@ -30,7 +30,7 @@ public sealed class CameraDiscoveryService
 
         return combined
             .Where(device => !string.IsNullOrWhiteSpace(device.Id))
-            .Where(device => !device.Name.Contains("Nexus Virtual Camera", StringComparison.OrdinalIgnoreCase))
+            .Where(device => !(device.Name ?? string.Empty).Contains("Nexus Virtual Camera", StringComparison.OrdinalIgnoreCase))
             .GroupBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group =>
             {
