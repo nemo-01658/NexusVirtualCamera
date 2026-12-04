@@ -3,7 +3,7 @@
   <Package
       Name="Nexus Virtual Camera"
       Manufacturer="Nexus"
-      Version="1.0.1.0"
+      Version="1.0.2.0"
       UpgradeCode="2B6B3B0A-5C0A-4A38-9AA0-1CE67B8B4FA6"
       Scope="perMachine"
       Compressed="yes">
@@ -31,6 +31,7 @@
 
         <Component Id="NativeBridge" Bitness="always64" Guid="*">
           <File Id="VirtualCameraManagerWinRT" Source="$(var.NativeOutputDir)\VirtualCameraManager_WinRT.dll" KeyPath="yes" />
+          <File Id="CameraKsPropertyHelper" Source="$(var.NativeOutputDir)\CameraKsPropertyHelper.dll" />
         </Component>
 
         <Component Id="MediaSourceRegistration" Bitness="always64" Guid="*">

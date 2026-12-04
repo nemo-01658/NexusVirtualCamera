@@ -63,7 +63,7 @@ public sealed class CameraPreviewService : IAsyncDisposable
             .FirstOrDefault();
 
         if (_source is null)
-            throw new InvalidOperationException("OBS Virtual Camera exposes no color video source.");
+            throw new InvalidOperationException("The selected camera exposes no color video source.");
 
         _reader = await _capture.CreateFrameReaderAsync(_source, MediaEncodingSubtypes.Bgra8);
         _reader.AcquisitionMode = MediaFrameReaderAcquisitionMode.Realtime;

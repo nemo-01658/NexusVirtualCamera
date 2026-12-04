@@ -69,10 +69,12 @@ jobs:
           $native = "src/MicrosoftVirtualCamera/x64/Release"
           Copy-Item "$native/VirtualCameraManager_WinRT/VirtualCameraManager_WinRT.dll" "$native/VirtualCameraManager_WinRT.dll" -Force
           Copy-Item "$native/VirtualCameraManager_WinRT.dll" "$app/VirtualCameraManager_WinRT.dll" -Force
+          Copy-Item "$native/CameraKsPropertyHelper.dll" "$app/CameraKsPropertyHelper.dll" -Force
           Copy-Item "$native/VirtualCameraMediaSource.dll" "$app/VirtualCameraMediaSource.dll" -Force
           $required = @(
             "$app/NexusVirtualCamera.exe",
             "$app/VirtualCameraManager_WinRT.dll",
+            "$app/CameraKsPropertyHelper.dll",
             "$app/VirtualCameraMediaSource.dll",
             "$app/Microsoft.Windows.SDK.NET.dll",
             "$app/WinRT.Runtime.dll"

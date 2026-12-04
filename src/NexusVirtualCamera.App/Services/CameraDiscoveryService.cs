@@ -18,7 +18,7 @@ public sealed class CameraDiscoveryService
     public async Task<IReadOnlyList<CameraDeviceModel>> FindCameraDevicesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetVideoCaptureSelector());
+        var devices = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
         cancellationToken.ThrowIfCancellationRequested();
 
         return devices
@@ -36,7 +36,7 @@ public sealed class CameraDiscoveryService
     public async Task<bool> IsPresentAsync(string deviceId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetVideoCaptureSelector());
+        var devices = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
         return devices.Any(device => string.Equals(device.Id, deviceId, StringComparison.OrdinalIgnoreCase));
     }
 }
