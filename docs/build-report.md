@@ -31,6 +31,8 @@ Run `47326678450` successfully completed the focused native build and WPF restor
 
 Run `47327139737` confirmed the runtime restore correction but the .NET CLI attempted to evaluate the VCXPROJ project reference and could not find `Microsoft.Cpp.Default.props`. The WPF project now supports disabling native project-reference evaluation for the workflow after the native DLLs have already been built; the normal project-reference path remains available for Visual Studio builds.
 
+Run `47327603163` successfully completed both native compilation and WPF compilation. Verification failed because the release build's `win-x64` runtime output directory was not included in the expected path. The workflow verifier and WiX `AppOutputDir` now include that directory.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.

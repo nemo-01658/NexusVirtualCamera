@@ -42,7 +42,7 @@
 
 - Added `installer/NexusVirtualCamera.Installer.wixproj` and `installer/Package.wxs` for WiX v4.
 - The package is per-machine and x64, has a stable upgrade code, major-upgrade behavior, Start Menu/Desktop shortcuts, standard Add/Remove Programs uninstall behavior, native DLL payloads, and registration for the existing `VirtualCameraMediaSource` CLSID.
-- Installer source expects Release x64 native output under `src/MicrosoftVirtualCamera/x64/Release` and WPF output under `src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0`.
+- Installer source expects Release x64 native output under `src/MicrosoftVirtualCamera/x64/Release` and win-x64 WPF output under `src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64`.
 - Added `docs/build-report.md` and `docs/test-report.md`; they separate completed source checks from Windows-only build, installer, and camera acceptance tests.
 - Added `.github/workflows/windows-release.yml`, which builds Release|x64 on a Windows runner, requires `NexusVirtualCamera-Setup.msi`, validates required native payloads, and uploads the MSI plus build reports as an artifact. It has not been executed in this sandbox.
 

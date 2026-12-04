@@ -65,7 +65,7 @@ jobs:
       - name: Verify application and native payload
         shell: pwsh
         run: |
-          $app = "src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0"
+          $app = "src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64"
           $required = @(
             "$app/NexusVirtualCamera.exe",
             "$app/VirtualCameraManager_WinRT.dll",
