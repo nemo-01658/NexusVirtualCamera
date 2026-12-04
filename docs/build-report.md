@@ -33,6 +33,8 @@ Run `47327139737` confirmed the runtime restore correction but the .NET CLI atte
 
 Run `47327603163` successfully completed both native compilation and WPF compilation. Verification failed because the release build's `win-x64` runtime output directory was not included in the expected path. The workflow verifier and WiX `AppOutputDir` now include that directory.
 
+Run `47328084727` confirmed the corrected runtime directory but showed that the WPF post-build copy target did not place the native DLLs beside the executable in the CLI build. The workflow now copies the two already-verified native DLLs from `src/MicrosoftVirtualCamera/x64/Release` into the WPF runtime directory before checking the payload.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.
