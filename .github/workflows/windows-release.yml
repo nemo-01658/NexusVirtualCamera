@@ -82,7 +82,16 @@ jobs:
 
       - name: Build WPF application Release x64
         shell: pwsh
-        run: dotnet build src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj --configuration $env:CONFIGURATION --framework net10.0-windows10.0.26100.0 --no-restore -p:Platform=$env:PLATFORM -p:RuntimeIdentifier=win-x64 -p:BuildProjectReferences=false -p:BuildNexusNativeProjectReferences=false -p:SolutionDir="$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\"
+        run: |
+          $appVersion = '0.1.6'
+          $installerVersion = '1.0.9.0'
+          if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') {
+            $appVersion = $matches[1]
+            $parts = $appVersion.Split('.')
+            $installerVersion = "1.0.$([int]$parts[2] + 3).0"
+          }
+          Write-Host "Building WPF app version $appVersion (FileVersion $installerVersion)"
+          dotnet build src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj --configuration $env:CONFIGURATION --framework net10.0-windows10.0.26100.0 --no-restore -p:Platform=$env:PLATFORM -p:RuntimeIdentifier=win-x64 -p:BuildProjectReferences=false -p:BuildNexusNativeProjectReferences=false -p:Version=$appVersion -p:AssemblyVersion=$installerVersion -p:FileVersion=$installerVersion -p:SolutionDir="$env:GITHUB_WORKSPACE\src\MicrosoftVirtualCamera\"
 
       - name: Verify application and native payload
         shell: pwsh
