@@ -12,7 +12,7 @@
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Nexus Virtual Camera">
-        <Component Id="ApplicationFiles" Bitness="always64" Guid="*">
+        <Component Id="ApplicationFiles" Bitness="always64" Guid="9C93B77B-1C76-4E9E-8F4A-4B5C7D6E9A10">
           <File Id="NexusVirtualCameraExe" Source="$(var.AppOutputDir)\NexusVirtualCamera.exe" KeyPath="yes" />
           <File Id="NexusVirtualCameraDll" Source="$(var.AppOutputDir)\NexusVirtualCamera.dll" />
           <File Id="NexusVirtualCameraDepsJson" Source="$(var.AppOutputDir)\NexusVirtualCamera.deps.json" />
