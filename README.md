@@ -13,7 +13,7 @@ The current source snapshot contains:
 - `docs/implementation-notes.md`: the Nexus-specific architecture, OBS input path, version behavior, and release validation gate.
 - `docs/source-code-gap-analysis.md` and `docs/implementation-status.md`: the file-level audit and incremental implementation record.
 - `docs/windows-compatibility.md`: the supported Windows build floor and rationale.
-- `src/NexusVirtualCamera.App`: the .NET 10 WPF dashboard, OBS preview, reconnect logic, and native bridge client.
+- `src/NexusVirtualCamera.App`: the .NET 10 WPF dashboard targeting `net10.0-windows10.0.26100.0`, with OBS preview, reconnect logic, and native bridge client.
 - `installer`: the WiX v4 source for the Nexus MSI.
 
 The source implementation and installer definition are present. Windows compilation, MSI generation, device registration, and end-to-end camera validation remain Windows-only release gates and are not claimed as complete in this Linux snapshot.
@@ -36,7 +36,7 @@ The source implementation and installer definition are present. Windows compilat
 
 ## GitHub Actions Windows release
 
-`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. The workflow also uploads native and installer MSBuild binary logs. The workflow has not been executed from this sandbox because the source directory is not connected to a GitHub repository and no GitHub Actions runner is available locally.
+`.github/workflows/windows-release.yml` runs on a Windows runner for manual dispatch or a `v*` tag. It restores the native and WPF dependencies, builds Release|x64, verifies the native DLL payload, builds the WiX package, requires the exact `NexusVirtualCamera-Setup.msi` output, and uploads `NexusVirtualCamera-Windows-Release`. The workflow also uploads native and installer MSBuild binary logs. The public repository is [nemo-01658/NexusVirtualCamera](https://github.com/nemo-01658/NexusVirtualCamera); the first Windows run reached restore but failed on a Windows SDK targeting-pack configuration issue that has been corrected in the source.
 
 ## Important limitation of this repository snapshot
 

@@ -6,6 +6,8 @@
 
 The Linux sandbox successfully executed project XML parsing, source invariant checks, compatibility declaration checks, and final source-archive integrity checks. These checks verify source structure only; they do not activate Media Foundation or deliver video frames.
 
+The first GitHub Actions Windows run (`47324125259`) failed during NuGet restore with `NU1213` before native compilation, WPF compilation, MSI generation, or runtime testing. This is recorded as a failed build attempt, not a passed test.
+
 ## Tests not executed
 
 The following require Windows 11 24H2 build 26100 or newer, x64, OBS Studio, Media Foundation Frame Server, Windows Camera, and Chrome:

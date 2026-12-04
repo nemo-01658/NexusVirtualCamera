@@ -13,9 +13,13 @@ The following checks were executed against the current source tree:
 - WPF and native project minimum platform declarations both target `10.0.26100.0`.
 - Source archive integrity and required-file inclusion checks passed.
 
-## Build not executed in this environment
+## Local build limitation
 
-No Release build was executed because the sandbox does not provide Visual Studio, MSBuild, the Windows SDK, .NET Windows Desktop targeting packs, or WiX Toolset v4. The absence of those tools is an environment limitation, not a successful-build result.
+No Release build was executed in the Linux sandbox because it does not provide Visual Studio, MSBuild, the Windows SDK, .NET Windows Desktop targeting packs, or WiX Toolset v4. The absence of those tools is an environment limitation, not a successful-build result.
+
+## GitHub Actions attempt
+
+Run `47324125259` reached the Windows 2025 runner but failed during the native NuGet restore step with `NU1213`: the explicit `Microsoft.Windows.SDK.NET.Ref` package reference was rejected as a `DotnetPlatform` package. The WPF project has since been corrected to use the Windows-version-qualified target framework `net10.0-windows10.0.26100.0` and the `WindowsSdkPackageVersion` property instead of an explicit package reference. No compiler, MSI, or runtime result was produced by that failed run.
 
 ## Required Windows Release build
 
@@ -25,4 +29,4 @@ The Windows build report must record compiler/tool versions, native linker outpu
 
 ## Automated Windows workflow
 
-`.github/workflows/windows-release.yml` provides the requested Windows build path. On a Windows runner it restores the legacy native NuGet packages, restores and builds the WPF project, verifies `NexusVirtualCamera.exe`, `VirtualCameraManager_WinRT.dll`, and `VirtualCameraMediaSource.dll`, builds WiX, requires `NexusVirtualCamera-Setup.msi`, copies the MSI and reports into `Release/NexusVirtualCamera`, and uploads the release directory and build binary logs as GitHub Actions artifacts. The workflow is source-configured but has not executed here because this directory is not a Git worktree and no GitHub Actions runner is available in the sandbox.
+`.github/workflows/windows-release.yml` provides the requested Windows build path. On a Windows runner it restores the legacy native NuGet packages, restores and builds the WPF project, verifies `NexusVirtualCamera.exe`, `VirtualCameraManager_WinRT.dll`, and `VirtualCameraMediaSource.dll`, builds WiX, requires `NexusVirtualCamera-Setup.msi`, copies the MSI and reports into `Release/NexusVirtualCamera`, and uploads the release directory and build binary logs as GitHub Actions artifacts. A corrected workflow run is still required after the restore fix.

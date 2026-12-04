@@ -18,7 +18,7 @@
 
 ### Nexus WPF application
 
-- Added `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj`, targeting `net10.0-windows`, x64, with a Windows 11 minimum platform version.
+- Added `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj`, targeting `net10.0-windows10.0.26100.0`, x64, with a Windows 11 24H2 minimum platform version.
 - Added a modern dark dashboard with camera selection, live preview, status indicator, Start/Stop controls, resolution/FPS capability display, and diagnostics.
 - Added OBS Virtual Camera discovery through Windows device enumeration. Devices named `OBS Virtual Camera`, `OBS Camera`, or `OBS Studio Virtual Camera` are accepted; Nexus itself is excluded.
 - Added actual `MediaCapture`/`MediaFrameReader` preview using the selected OBS device. Frames are converted from `SoftwareBitmap` to WPF `BitmapSource`; no generated or synthetic frames are substituted.
@@ -42,7 +42,7 @@
 
 - Added `installer/NexusVirtualCamera.Installer.wixproj` and `installer/Package.wxs` for WiX v4.
 - The package is per-machine and x64, has a stable upgrade code, major-upgrade behavior, Start Menu/Desktop shortcuts, standard Add/Remove Programs uninstall behavior, native DLL payloads, and registration for the existing `VirtualCameraMediaSource` CLSID.
-- Installer source expects Release x64 native output under `src/MicrosoftVirtualCamera/x64/Release` and WPF output under `src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows`.
+- Installer source expects Release x64 native output under `src/MicrosoftVirtualCamera/x64/Release` and WPF output under `src/NexusVirtualCamera.App/bin/x64/Release/net10.0-windows10.0.26100.0`.
 - Added `docs/build-report.md` and `docs/test-report.md`; they separate completed source checks from Windows-only build, installer, and camera acceptance tests.
 - Added `.github/workflows/windows-release.yml`, which builds Release|x64 on a Windows runner, requires `NexusVirtualCamera-Setup.msi`, validates required native payloads, and uploads the MSI plus build reports as an artifact. It has not been executed in this sandbox.
 
