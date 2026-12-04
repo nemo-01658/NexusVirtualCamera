@@ -97,11 +97,16 @@ jobs:
           $redistRoot = Join-Path ${env:ProgramFiles} 'Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC'
           $crtDir = Get-ChildItem $redistRoot -Directory | Sort-Object Name -Descending | ForEach-Object {
             $candidate = Join-Path $_.FullName 'x64\Microsoft.VC143.CRT'
-            if (Test-Path $candidate) { Get-Item $candidate; break }
+            if (Test-Path -LiteralPath $candidate) { $candidate }
+          } | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($crtDir) -or !(Test-Path -LiteralPath $crtDir)) {
+            throw "Could not locate x64 Microsoft.VC143.CRT under $redistRoot"
           }
-          if ($null -eq $crtDir) { throw "Could not locate x64 Microsoft.VC143.CRT under $redistRoot" }
-          Copy-Item (Join-Path $crtDir.FullName '*.dll') $app -Force
-          Write-Host "Bundled app-local VC runtime from $($crtDir.FullName)"
+          $crtFiles = Get-ChildItem -LiteralPath $crtDir -Filter '*.dll' -File
+          if ($crtFiles.Count -eq 0) { throw "The VC runtime directory contains no DLLs: $crtDir" }
+          Copy-Item -LiteralPath $crtFiles.FullName -Destination $app -Force
+          Write-Host "Bundled app-local VC runtime from $crtDir"
+          Get-ChildItem $app -Filter '*140*.dll' | Select-Object Name,Length
           $required = @(
             "$app/NexusVirtualCamera.exe",
             "$app/VirtualCameraManager_WinRT.dll",
