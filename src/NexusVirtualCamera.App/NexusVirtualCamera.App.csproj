@@ -14,10 +14,11 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <EnableDefaultApplicationDefinition>true</EnableDefaultApplicationDefinition>
     <EnableDefaultPageItems>true</EnableDefaultPageItems>
+    <BuildNexusNativeProjectReferences>true</BuildNexusNativeProjectReferences>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MicrosoftVirtualCamera\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.vcxproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\MicrosoftVirtualCamera\VirtualCameraManager_WinRT\VirtualCameraManager_WinRT.vcxproj" ReferenceOutputAssembly="false" Condition="'$(BuildNexusNativeProjectReferences)' == 'true'" />
   </ItemGroup>
 
   <Target Name="CopyNexusNativeDependencies" AfterTargets="Build" Condition="'$(Platform)' == 'x64'">

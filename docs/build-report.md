@@ -29,6 +29,8 @@ Run `47326088979` passed the native source compilation checks for the Nexus comp
 
 Run `47326678450` successfully completed the focused native build and WPF restore, then failed because the restore did not include the `win-x64` runtime target requested by the build (`NETSDK1047`). The workflow now restores the WPF project with `--runtime win-x64`.
 
+Run `47327139737` confirmed the runtime restore correction but the .NET CLI attempted to evaluate the VCXPROJ project reference and could not find `Microsoft.Cpp.Default.props`. The WPF project now supports disabling native project-reference evaluation for the workflow after the native DLLs have already been built; the normal project-reference path remains available for Visual Studio builds.
+
 ## Required Windows Release build
 
 On Windows 11 24H2 build 26100 or newer, install Visual Studio with Desktop development with C++, Windows SDK 26100, .NET 10 Windows Desktop tooling, and WiX Toolset v4. Restore packages, build `src/MicrosoftVirtualCamera/VirtualCameraSample.sln` in Release|x64, build `src/NexusVirtualCamera.App/NexusVirtualCamera.App.csproj` in Release|x64, then build `installer/NexusVirtualCamera.Installer.wixproj`.
