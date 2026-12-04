@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   build-windows-release:
-    runs-on: windows-2025
+    # The preserved Microsoft sample projects require the VS 2022 v143 UWP toolchain.
+    runs-on: windows-2022
     env:
       SOLUTION: src/MicrosoftVirtualCamera/VirtualCameraSample.sln
       CONFIGURATION: Release

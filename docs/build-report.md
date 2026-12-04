@@ -19,7 +19,9 @@ No Release build was executed in the Linux sandbox because it does not provide V
 
 ## GitHub Actions attempt
 
-Run `47324125259` reached the Windows 2025 runner but failed during the native NuGet restore step with `NU1213`: the explicit `Microsoft.Windows.SDK.NET.Ref` package reference was rejected as a `DotnetPlatform` package. The WPF project has since been corrected to use the Windows-version-qualified target framework `net10.0-windows10.0.26100.0` and the `WindowsSdkPackageVersion` property instead of an explicit package reference. No compiler, MSI, or runtime result was produced by that failed run.
+Run `47324125259` reached the Windows 2025 runner but failed during the native NuGet restore step with `NU1213`: the explicit `Microsoft.Windows.SDK.NET.Ref` package reference was rejected as a `DotnetPlatform` package. The WPF project has since been corrected to use the Windows-version-qualified target framework `net10.0-windows10.0.26100.0` and the `WindowsSdkPackageVersion` property instead of an explicit package reference.
+
+Run `47324609761` confirmed that restore then passed, but native compilation failed on the Windows 2025/Visual Studio 18 image because the preserved UWP projects require the Visual Studio 2022 `v143` UWP toolchain. The workflow now uses `windows-2022`, which supplies that toolchain. No compiler, MSI, or runtime result was produced by either failed run.
 
 ## Required Windows Release build
 
