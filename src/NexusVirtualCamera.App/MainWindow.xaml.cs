@@ -50,11 +50,11 @@ public partial class MainWindow : Window
 
     private async Task RefreshCamerasAsync()
     {
-        SetState(NexusConnectionState.Discovering, "Discovering OBS Virtual Camera devices...");
+        SetState(NexusConnectionState.Discovering, "Discovering camera devices...");
         try
         {
             var previousId = _selectedCameraId ?? (InputCameraCombo.SelectedItem as CameraDeviceModel)?.Id;
-            var devices = await _discovery.FindObsCamerasAsync(_lifetime.Token);
+            var devices = await _discovery.FindCameraDevicesAsync(_lifetime.Token);
             Cameras.Clear();
             foreach (var device in devices)
                 Cameras.Add(device);
@@ -64,9 +64,9 @@ public partial class MainWindow : Window
                 InputCameraCombo.SelectedItem = null;
                 SetState(
                     _outputRequested ? NexusConnectionState.ReconnectPending : NexusConnectionState.Idle,
-                    _outputRequested ? "Waiting for the originally selected OBS Virtual Camera to return..." : "OBS Virtual Camera is not available.");
-                PreviewTitle.Text = "Select OBS Virtual Camera";
-                PreviewSubtitle.Text = "Start OBS Virtual Camera, then refresh devices";
+                        _outputRequested ? "Waiting for the selected camera to return..." : "No camera devices are available.");
+                PreviewTitle.Text = "Select a camera";
+                PreviewSubtitle.Text = "Connect a camera, then refresh devices";
                 return;
             }
 
@@ -77,7 +77,7 @@ public partial class MainWindow : Window
                 try { InputCameraCombo.SelectedItem = null; }
                 finally { _suppressSelectionChange = false; }
 
-                SetState(NexusConnectionState.ReconnectPending, "Waiting for the originally selected OBS Virtual Camera to return...");
+                SetState(NexusConnectionState.ReconnectPending, "Waiting for the selected camera to return...");
                 return;
             }
 
@@ -88,7 +88,7 @@ public partial class MainWindow : Window
             _selectedCameraId = restoredCamera.Id;
             if (!await InitializeCameraAsync(restoredCamera))
                 return;
-            SetState(NexusConnectionState.InputReady, $"Found {Cameras.Count} OBS Virtual Camera device(s).");
+            SetState(NexusConnectionState.InputReady, $"Found {Cameras.Count} camera device(s).");
         }
         catch (OperationCanceledException)
         {
@@ -130,12 +130,12 @@ public partial class MainWindow : Window
             FpsCombo.SelectedItem = FrameRates.FirstOrDefault(rate => rate.StartsWith("30", StringComparison.Ordinal)) ?? FrameRates.FirstOrDefault();
             PreviewTitle.Text = camera.DisplayName;
             PreviewSubtitle.Text = "Live input preview";
-            SetState(_nativeCamera is null ? NexusConnectionState.InputReady : NexusConnectionState.Running, "OBS input preview is live.");
+            SetState(_nativeCamera is null ? NexusConnectionState.InputReady : NexusConnectionState.Running, "Camera input preview is live.");
             AppendDiagnostic($"Selected {camera.DisplayName} ({camera.Id}). Formats: {formats.Count}.");
 
             if (_outputRequested && _nativeCamera is not null && !String.Equals(previousCameraId, camera.Id, StringComparison.Ordinal))
             {
-                AppendDiagnostic("Input camera changed. Restarting the native CameraWrapper for the new OBS source.");
+                AppendDiagnostic("Input camera changed. Restarting the native CameraWrapper for the new source.");
                 await StopOutputAsync(userInitiated: false);
                 await StartOutputAsync(camera);
                 _reconnectTimer.Start();
@@ -181,7 +181,7 @@ public partial class MainWindow : Window
         {
             AppendDiagnostic($"Preview error: {exception.Message}");
             if (_nativeCamera is not null)
-                SetState(NexusConnectionState.ReconnectPending, "OBS preview failed; reconnect pending.");
+                SetState(NexusConnectionState.ReconnectPending, "Camera preview failed; reconnect pending.");
         });
     }
 
@@ -194,7 +194,7 @@ public partial class MainWindow : Window
     {
         if (InputCameraCombo.SelectedItem is not CameraDeviceModel camera)
         {
-            SetState(NexusConnectionState.Faulted, "Select an OBS Virtual Camera first.");
+            SetState(NexusConnectionState.Faulted, "Select a camera first.");
             return;
         }
 
@@ -253,7 +253,7 @@ public partial class MainWindow : Window
         if (userInitiated)
             _outputRequested = false;
 
-        SetState(NexusConnectionState.Stopping, userInitiated ? "Stopping Nexus Virtual Camera..." : "OBS disconnected; stopping output before reconnect.");
+        SetState(NexusConnectionState.Stopping, userInitiated ? "Stopping Nexus Virtual Camera..." : "Camera disconnected; stopping output before reconnect.");
         try
         {
             await _preview.StopAsync();
@@ -294,7 +294,7 @@ public partial class MainWindow : Window
 
                 if (_nativeCamera is null && available is not null)
                 {
-                    AppendDiagnostic("OBS Virtual Camera returned. Recreating Nexus output.");
+                    AppendDiagnostic("Selected camera returned. Recreating Nexus output.");
                     await StartOutputAsync(available);
                 }
 
@@ -303,11 +303,11 @@ public partial class MainWindow : Window
 
             if (_nativeCamera is not null)
             {
-                AppendDiagnostic("OBS Virtual Camera disappeared. Beginning automatic reconnect.");
+                AppendDiagnostic("Selected camera disappeared. Beginning automatic reconnect.");
                 await StopOutputAsync(userInitiated: false);
             }
 
-            SetState(NexusConnectionState.ReconnectPending, "Waiting for the selected OBS Virtual Camera to return...");
+            SetState(NexusConnectionState.ReconnectPending, "Waiting for the selected camera to return...");
             await RefreshCamerasAsync();
         }
         catch (Exception ex)
@@ -327,7 +327,7 @@ public partial class MainWindow : Window
     {
         if (ResolutionCombo.SelectedItem is CameraFormatModel resolution && FpsCombo.SelectedItem is string fps)
         {
-            FormatHint.Text = $"Input capability: {resolution.DisplayName} at {fps}. Preview settings are informational; native output is negotiated by OBS and the Windows client.";
+            FormatHint.Text = $"Input capability: {resolution.DisplayName} at {fps}. Preview settings are informational; native output is negotiated by the selected camera and the Windows client.";
         }
     }
 

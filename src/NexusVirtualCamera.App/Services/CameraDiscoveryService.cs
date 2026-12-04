@@ -15,7 +15,7 @@ public sealed class CameraDiscoveryService
         "OBS Studio Virtual Camera"
     ];
 
-    public async Task<IReadOnlyList<CameraDeviceModel>> FindObsCamerasAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CameraDeviceModel>> FindCameraDevicesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetVideoCaptureSelector());
@@ -28,7 +28,6 @@ public sealed class CameraDiscoveryService
                 device.Id,
                 device.Name,
                 ObsNames.Any(name => device.Name.Contains(name, StringComparison.OrdinalIgnoreCase))))
-            .Where(device => device.IsObsVirtualCamera)
             .GroupBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToArray();

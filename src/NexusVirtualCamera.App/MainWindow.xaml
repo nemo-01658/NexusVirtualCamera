@@ -18,7 +18,7 @@
             <StackPanel>
                 <TextBlock Text="NEXUS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="Virtual Camera" FontSize="30" FontWeight="SemiBold" />
-                <TextBlock Text="OBS Virtual Camera to a real Windows webcam device" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0" />
+                <TextBlock Text="Any Windows camera to a real Windows webcam device" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0" />
             </StackPanel>
             <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="18" Padding="14,8">
                 <StackPanel Orientation="Horizontal">
@@ -38,7 +38,7 @@
                 <Grid>
                     <Image x:Name="PreviewImage" Stretch="Uniform" />
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock x:Name="PreviewTitle" Text="Select OBS Virtual Camera" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PreviewTitle" Text="Select a camera" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" />
                         <TextBlock x:Name="PreviewSubtitle" Text="Your live input preview will appear here" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                     </StackPanel>
                     <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#B2070B15" CornerRadius="10" Padding="10,6" Margin="16">
