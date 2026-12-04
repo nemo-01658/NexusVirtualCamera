@@ -31,6 +31,9 @@
 
         <Component Id="NativeBridge" Bitness="always64" Guid="*">
           <File Id="VirtualCameraManagerWinRT" Source="$(var.NativeOutputDir)\VirtualCameraManager_WinRT.dll" KeyPath="yes" />
+        </Component>
+
+        <Component Id="NativeHelper" Bitness="always64" Guid="*">
           <File Id="CameraKsPropertyHelper" Source="$(var.NativeOutputDir)\CameraKsPropertyHelper.dll" />
         </Component>
 
@@ -54,6 +57,7 @@
     <ComponentRef Id="ApplicationFiles" />
       <ComponentRef Id="ApplicationShortcuts" />
       <ComponentRef Id="NativeBridge" />
+      <ComponentRef Id="NativeHelper" />
       <ComponentRef Id="MediaSourceRegistration" />
     </Feature>
   </Package>

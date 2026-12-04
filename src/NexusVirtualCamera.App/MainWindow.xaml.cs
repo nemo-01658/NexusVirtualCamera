@@ -271,6 +271,13 @@ public partial class MainWindow : Window
                 FileName = installerPath,
                 UseShellExecute = true
             });
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/C timeout /t 10 /nobreak >nul & del /f /q \"{installerPath}\"",
+                CreateNoWindow = true,
+                UseShellExecute = false
+            });
 
             _closePending = true;
             _lifetime.Cancel();
