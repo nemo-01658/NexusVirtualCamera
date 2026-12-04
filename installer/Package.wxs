@@ -19,6 +19,15 @@
           <File Id="NexusVirtualCameraRuntimeConfig" Source="$(var.AppOutputDir)\NexusVirtualCamera.runtimeconfig.json" />
           <File Id="MicrosoftWindowsSdkNet" Source="$(var.AppOutputDir)\Microsoft.Windows.SDK.NET.dll" />
           <File Id="WinRTRuntime" Source="$(var.AppOutputDir)\WinRT.Runtime.dll" />
+          <File Id="VCRuntime140" Source="$(var.AppOutputDir)\vcruntime140.dll" />
+          <File Id="VCRuntime140_1" Source="$(var.AppOutputDir)\vcruntime140_1.dll" />
+          <File Id="MSVCP140" Source="$(var.AppOutputDir)\msvcp140.dll" />
+          <File Id="MSVCP140_1" Source="$(var.AppOutputDir)\msvcp140_1.dll" />
+          <File Id="MSVCP140_2" Source="$(var.AppOutputDir)\msvcp140_2.dll" />
+          <File Id="MSVCP140AtomicWait" Source="$(var.AppOutputDir)\msvcp140_atomic_wait.dll" />
+          <File Id="MSVCP140CodecvtIds" Source="$(var.AppOutputDir)\msvcp140_codecvt_ids.dll" />
+          <File Id="Concrt140" Source="$(var.AppOutputDir)\concrt140.dll" />
+          <File Id="VCCorLib140" Source="$(var.AppOutputDir)\vccorlib140.dll" />
           <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
           <RegistryValue Root="HKLM" Key="Software\Nexus\Nexus Virtual Camera" Name="InstalledVersion" Type="string" Value="[ProductVersion]" />
         </Component>
