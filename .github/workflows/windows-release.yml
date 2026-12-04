@@ -83,8 +83,8 @@ jobs:
       - name: Build WPF application Release x64
         shell: pwsh
         run: |
-          $appVersion = '0.1.9'
-          $installerVersion = '1.0.119.0'
+          $appVersion = '0.2.0'
+          $installerVersion = '1.0.210.0'
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+)\.(\d+)\.(\d+)$') {
             $appVersion = "$($matches[1]).$($matches[2]).$($matches[3])"
             $build = ([int]$matches[1] * 1000) + ([int]$matches[2] * 100) + [int]$matches[3] + 10
@@ -150,7 +150,7 @@ jobs:
       - name: Build WiX MSI
         shell: pwsh
         run: |
-          $installerVersion = '1.0.119.0'
+          $installerVersion = '1.0.210.0'
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+)\.(\d+)\.(\d+)$') {
             $build = ([int]$matches[1] * 1000) + ([int]$matches[2] * 100) + [int]$matches[3] + 10
             $installerVersion = "1.0.$build.0"

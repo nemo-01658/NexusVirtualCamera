@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Film,
+  Globe,
   Layers,
   MonitorPlay,
   Pencil,
@@ -62,6 +63,10 @@ import {
   downloadWithProgressAndHash,
   fetchLatestRelease,
 } from './services/updaterService';
+import {
+  DesktopBridgeStatus,
+  DesktopBrowserBridgeClient,
+} from './services/browserBridgeClient';
 import { CanvasPreview } from './components/CanvasPreview';
 import { SettingsModal } from './components/SettingsModal';
 
@@ -116,6 +121,15 @@ export function App() {
   const [cameraStreams, setCameraStreams] = useState<Record<string, MediaStream>>({});
   const cameraStreamsRef = useRef<Record<string, MediaStream>>({});
   cameraStreamsRef.current = cameraStreams;
+
+  // Browser -> Desktop App Camera Bridge
+  const [bridgeStatus, setBridgeStatus] = useState<DesktopBridgeStatus>({
+    connected: false,
+    streaming: false,
+    port: null,
+    framesSent: 0,
+  });
+  const bridgeClientRef = useRef<DesktopBrowserBridgeClient | null>(null);
 
   // Virtual Camera Output state
   const [connectionState, setConnectionState] = useState<NexusConnectionState>(NexusConnectionState.Idle);
@@ -322,9 +336,10 @@ export function App() {
     }
   }, [activeScene.sources, ensureCameraStream]);
 
-  // Cleanup camera streams on unmount
+  // Cleanup camera streams & bridge on unmount
   useEffect(() => {
     return () => {
+      bridgeClientRef.current?.stop();
       Object.values(cameraStreamsRef.current).forEach((stream) => {
         stream.getTracks().forEach((t) => t.stop());
       });
@@ -617,6 +632,69 @@ export function App() {
     },
     [selectedSource, ensureCameraStream, mutateActiveScene, appendDiagnostic]
   );
+
+  const handleToggleDesktopBridge = useCallback(async () => {
+    if (!bridgeClientRef.current) {
+      bridgeClientRef.current = new DesktopBrowserBridgeClient((next) => {
+        setBridgeStatus(next);
+      });
+    }
+
+    if (bridgeStatus.streaming) {
+      bridgeClientRef.current.stop();
+      appendDiagnostic('Stopped Browser -> Desktop App camera bridge.');
+      return;
+    }
+
+    const target =
+      cameras.find((c) => c.id === selectedCameraId) ?? cameras[0];
+    if (!target) {
+      await refreshCameras(true);
+      return;
+    }
+
+    const stream = await ensureCameraStream(target.id);
+    if (!stream) {
+      setBridgeStatus((prev) => ({
+        ...prev,
+        error: `Could not open '${target.displayName}'.`,
+      }));
+      return;
+    }
+
+    try {
+      await bridgeClientRef.current.startStreaming(
+        stream,
+        target.id,
+        target.displayName,
+        outputConfig.width,
+        outputConfig.height,
+        outputConfig.fps
+      );
+      appendDiagnostic(
+        `Streaming '${target.displayName}' from browser into Nexus Desktop App.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setBridgeStatus((prev) => ({
+        ...prev,
+        connected: false,
+        streaming: false,
+        error: msg,
+      }));
+      appendDiagnostic(`Desktop bridge error: ${msg}`, 'warn');
+    }
+  }, [
+    bridgeStatus.streaming,
+    cameras,
+    selectedCameraId,
+    refreshCameras,
+    ensureCameraStream,
+    outputConfig.width,
+    outputConfig.height,
+    outputConfig.fps,
+    appendDiagnostic,
+  ]);
 
   const handleAddVideoFiles = useCallback(
     async (file: File) => {
@@ -1504,24 +1582,44 @@ export function App() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void handleAddCameraSource()}
-                            className="flex-1 h-7 px-2.5 rounded-[5px] bg-[#1E222A] hover:bg-[#272C36] border border-[#3A404D] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add camera</span>
-                          </button>
-                          {selectedSource?.kind === 'camera' && activeCameraObj && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => void handleSwitchSelectedCamera(activeCameraObj)}
-                              title="Switch selected camera layer to this device"
-                              className="h-7 px-2.5 rounded-[5px] bg-[#3D7BFD]/20 hover:bg-[#3D7BFD]/30 border border-[#3D7BFD]/50 text-[#E9ECF2] text-[11.5px] font-semibold cursor-pointer"
+                              onClick={() => void handleAddCameraSource()}
+                              className="flex-1 h-7 px-2.5 rounded-[5px] bg-[#1E222A] hover:bg-[#272C36] border border-[#3A404D] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                             >
-                              Switch
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add camera</span>
                             </button>
+                            {selectedSource?.kind === 'camera' && activeCameraObj && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSwitchSelectedCamera(activeCameraObj)}
+                                title="Switch selected camera layer to this device"
+                                className="h-7 px-2.5 rounded-[5px] bg-[#3D7BFD]/20 hover:bg-[#3D7BFD]/30 border border-[#3D7BFD]/50 text-[#E9ECF2] text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                Switch
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleDesktopBridge()}
+                              title="Stream selected browser camera (including OBS Virtual Camera) to the Windows Desktop App"
+                              className={`h-7 px-2.5 rounded-[5px] border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                                bridgeStatus.streaming
+                                  ? 'bg-[#34C77B]/20 border-[#34C77B] text-[#34C77B]'
+                                  : 'bg-[#1E222A] hover:bg-[#272C36] border-[#3A404D] text-[#5A90FF]'
+                              }`}
+                            >
+                              <Globe className="w-3 h-3" />
+                              <span>{bridgeStatus.streaming ? 'Bridge Live' : 'Send to App'}</span>
+                            </button>
+                          </div>
+                          {bridgeStatus.error && (
+                            <div className="text-[10.5px] text-[#F2B52E] leading-tight">
+                              {bridgeStatus.error}
+                            </div>
                           )}
                         </div>
                       </div>

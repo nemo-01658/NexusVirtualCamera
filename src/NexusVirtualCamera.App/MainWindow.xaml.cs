@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -23,6 +24,7 @@ public partial class MainWindow : Window
 
     private readonly CameraDiscoveryService _discovery = new();
     private readonly MultiCameraCaptureManager _captureManager = new();
+    private readonly BrowserCameraBridgeService _browserBridge = new();
     private readonly SceneStore _sceneStore = new();
     private readonly SharedFrameWriter _frameWriter = new();
     private readonly AutoUpdaterService _updater = new();
@@ -106,7 +108,7 @@ public partial class MainWindow : Window
         Scenes.CollectionChanged += (_, _) => SceneCountText.Text = Scenes.Count.ToString();
 
         var rawVersion = Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.9";
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.2.0";
         _installedVersion = AutoUpdaterService.NormalizeVersion(rawVersion);
         AppVersionText.Text = $"Nexus Virtual Camera v{_installedVersion}";
         StatusVersionText.Text = $"v{_installedVersion}";
@@ -133,6 +135,10 @@ public partial class MainWindow : Window
 
         _captureManager.FrameReady += CaptureManager_FrameReady;
         _captureManager.CameraFailed += CaptureManager_CameraFailed;
+        _browserBridge.FrameReady += CaptureManager_FrameReady;
+        _browserBridge.CamerasChanged += BrowserBridge_CamerasChanged;
+        _browserBridge.DiagnosticMessage += msg => Dispatcher.BeginInvoke(() => AppendDiagnostic(msg));
+        _browserBridge.Start();
 
         _compositeTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -174,7 +180,9 @@ public partial class MainWindow : Window
         try
         {
             var previousSelected = (CameraList.SelectedItem as CameraDeviceModel)?.Id;
-            var devices = await _discovery.FindCameraDevicesAsync(_lifetime.Token);
+            var physicalDevices = await _discovery.FindCameraDevicesAsync(_lifetime.Token);
+            var browserDevices = _browserBridge.GetActiveDevices();
+            var devices = physicalDevices.Concat(browserDevices).ToArray();
             Cameras.Clear();
             foreach (var device in devices)
                 Cameras.Add(device);
@@ -223,6 +231,38 @@ public partial class MainWindow : Window
         await SyncSceneCameraStreamsAsync();
     }
 
+    private void BrowserBridgeButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!_browserBridge.IsRunning)
+                _browserBridge.Start();
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _browserBridge.BridgePageUrl,
+                UseShellExecute = true
+            });
+            AppendDiagnostic($"Opened Browser Camera Bridge ({_browserBridge.BridgePageUrl}). Pick OBS Virtual Camera in your browser to stream it here.");
+            StatusText.Text = "Browser Camera Bridge opened — select OBS Virtual Camera in your browser.";
+        }
+        catch (Exception ex)
+        {
+            AppendDiagnostic($"Could not open Browser Camera Bridge: {ex.Message}");
+        }
+    }
+
+    private void BrowserBridge_CamerasChanged()
+    {
+        Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            if (_closePending)
+                return;
+            await RefreshCamerasAsync(assignIfSceneEmpty: false);
+            await SyncSceneCameraStreamsAsync();
+        }));
+    }
+
     private void CameraList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressCameraSelection)
@@ -251,18 +291,22 @@ public partial class MainWindow : Window
         if (ActiveScene is not { } scene)
             return;
 
-        var cameraIds = scene.Sources
-            .Where(s => s.Kind == "Camera" && !string.IsNullOrWhiteSpace(s.CameraId))
+        var physicalCameraIds = scene.Sources
+            .Where(s => s.Kind == "Camera" &&
+                        !string.IsNullOrWhiteSpace(s.CameraId) &&
+                        !BrowserCameraBridgeService.IsBrowserCameraId(s.CameraId))
             .Select(s => s.CameraId!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        await _captureManager.SyncDevicesAsync(cameraIds, _lifetime.Token);
+        await _captureManager.SyncDevicesAsync(physicalCameraIds, _lifetime.Token);
 
         // Hydrate any cached frames immediately
         foreach (var src in scene.Sources.Where(s => s.Kind == "Camera" && !string.IsNullOrWhiteSpace(s.CameraId)))
         {
-            var latest = _captureManager.GetLatestFrame(src.CameraId!);
+            var latest = BrowserCameraBridgeService.IsBrowserCameraId(src.CameraId)
+                ? _browserBridge.GetLatestFrame(src.CameraId!)
+                : _captureManager.GetLatestFrame(src.CameraId!);
             if (latest is not null && _sourceVisuals.TryGetValue(src.Id, out var el) && el is Image img)
             {
                 img.Source = latest;
@@ -396,7 +440,11 @@ public partial class MainWindow : Window
                     };
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                     if (!string.IsNullOrWhiteSpace(src.CameraId))
-                        img.Source = _captureManager.GetLatestFrame(src.CameraId);
+                    {
+                        img.Source = BrowserCameraBridgeService.IsBrowserCameraId(src.CameraId)
+                            ? _browserBridge.GetLatestFrame(src.CameraId)
+                            : _captureManager.GetLatestFrame(src.CameraId);
+                    }
                 }
                 else
                 {
@@ -1333,7 +1381,9 @@ public partial class MainWindow : Window
             return;
 
         var missingCamera = scene.Sources.Any(s =>
-            s.Kind == "Camera" && !string.IsNullOrWhiteSpace(s.CameraId) &&
+            s.Kind == "Camera" &&
+            !string.IsNullOrWhiteSpace(s.CameraId) &&
+            !BrowserCameraBridgeService.IsBrowserCameraId(s.CameraId) &&
             _captureManager.GetLatestFrame(s.CameraId!) is null);
 
         if (missingCamera)
@@ -1868,6 +1918,7 @@ public partial class MainWindow : Window
             _lifetime.Cancel();
             await StopOutputAsync(userInitiated: true);
             await _captureManager.DisposeAsync();
+            _browserBridge.Dispose();
             _frameWriter.Dispose();
             StopAndClearVideoElements();
             Application.Current.Shutdown();
@@ -2146,6 +2197,7 @@ public partial class MainWindow : Window
         _lifetime.Cancel();
         await StopOutputAsync(userInitiated: true);
         await _captureManager.DisposeAsync();
+        _browserBridge.Dispose();
         _frameWriter.Dispose();
         StopAndClearVideoElements();
         _reconnectTimer.Stop();
